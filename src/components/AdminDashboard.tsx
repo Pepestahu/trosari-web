@@ -51,7 +51,7 @@ interface AdminDashboardProps {
   userEmail: string;
 }
 
-type AdminTab = "rumah" | "fasum" | "lapisan";
+type AdminTab = "rumah" | "fasum" | "jalan" | "batas";
 type SortField = "no_rumah" | "nama" | "rt";
 
 export default function AdminDashboard({
@@ -160,7 +160,7 @@ export default function AdminDashboard({
 
   function startEditLayer(kode: LapisanKode, scope = "shared") {
     resetFormModes();
-    setActiveTab("lapisan");
+    setActiveTab(kode === "jalan" ? "jalan" : "batas");
     setEditingLayer(kode);
     setRtEditScope(scope);
     const labelMap: Record<LapisanKode, string> = {
@@ -365,19 +365,24 @@ export default function AdminDashboard({
     });
   }
 
-  async function handleUploadGeoJSON(e: React.ChangeEvent<HTMLInputElement>) {
+  async function handleUploadGeoJSON(
+    e: React.ChangeEvent<HTMLInputElement>,
+    overrideKode?: LapisanKode
+  ) {
     const file = e.target.files?.[0];
     e.target.value = "";
     if (!file) return;
+
+    const targetKode = overrideKode ?? (uploadKode === "jalan" ? "batas_rt" : uploadKode);
 
     try {
       const text = await file.text();
       const parsed = JSON.parse(text) as GeoJSONData;
       startTransition(async () => {
-        const res = await updateLapisanAction(uploadKode, parsed);
+        const res = await updateLapisanAction(targetKode, parsed);
         setFeedback({ ok: res.ok, text: res.message });
         if (res.ok) {
-          setLapisanMap((prev) => ({ ...prev, [uploadKode]: parsed }));
+          setLapisanMap((prev) => ({ ...prev, [targetKode]: parsed }));
         }
       });
     } catch {
@@ -668,18 +673,22 @@ export default function AdminDashboard({
       {/* Tabs & Manajemen Tabel */}
       <section className="p-4 flex-1 space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="inline-flex rounded-lg bg-white border border-slate-200 p-1">
+          <div className="inline-flex flex-wrap rounded-lg bg-white border border-slate-200 p-1">
             {(
               [
                 { id: "rumah", label: `Data Rumah (${rumahList.length})` },
                 { id: "fasum", label: `Fasum (${fasumList.length})` },
-                { id: "lapisan", label: "Lapisan GeoJSON" },
+                { id: "jalan", label: "Edit Jalan" },
+                { id: "batas", label: "Edit Batas" },
               ] as const
             ).map((tab) => (
               <button
                 key={tab.id}
                 type="button"
-                onClick={() => setActiveTab(tab.id)}
+                onClick={() => {
+                  if (editingLayer) resetFormModes();
+                  setActiveTab(tab.id);
+                }}
                 className={`rounded-md px-3 py-1.5 text-xs font-medium ${
                   activeTab === tab.id
                     ? "bg-slate-900 text-white"
@@ -711,16 +720,7 @@ export default function AdminDashboard({
                   Batal Edit
                 </button>
               </>
-            ) : (
-              <button
-                type="button"
-                onClick={() => startEditLayer("jalan")}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-orange-300 bg-orange-50 px-3 py-2 text-xs font-medium text-orange-800 hover:bg-orange-100"
-              >
-                <Edit3 className="h-3.5 w-3.5" />
-                Edit Jalan di Peta
-              </button>
-            )}
+            ) : null}
 
             {activeTab === "rumah" ? (
               <button
@@ -924,25 +924,105 @@ export default function AdminDashboard({
           </div>
         ) : null}
 
-        {/* Tab Lapisan GeoJSON */}
-        {activeTab === "lapisan" ? (
+        {/* Tab Edit Jalan (Terpisah) */}
+        {activeTab === "jalan" ? (
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
             <div className="rounded-xl bg-white border border-slate-200 shadow-sm p-4 space-y-4">
               <div className="flex items-center gap-2">
                 <Edit3 className="h-4 w-4 text-orange-600" />
                 <h2 className="text-sm font-bold text-slate-900">
-                  Edit Langsung di Peta
+                  Edit Jaringan Jalan di Peta
                 </h2>
               </div>
               <p className="text-xs text-slate-600">
-                Rapikan garis jalan atau simpul batas langsung dari browser.
-                Gunakan toolbar di kiri atas peta untuk menggeser titik,
-                menggambar garis baru, atau menghapus segmen yang berantakan.
+                Rapikan garis jalan langsung dari browser. Saat mode ini aktif,
+                batas RT dan pin rumah disembunyikan agar Anda fokus mengedit
+                jalan saja.
               </p>
 
-              {editingLayer ? (
+              {editingLayer === "jalan" ? (
                 <div className="rounded-lg bg-orange-50 border border-orange-200 p-3 space-y-3">
                   <p className="text-xs font-medium text-orange-900">
+                    Mode edit jalan aktif. Gunakan toolbar di kiri atas peta untuk
+                    menggeser titik, menggambar garis baru, atau menghapus segmen.
+                  </p>
+                  <div className="flex flex-wrap gap-2">
+                    <button
+                      type="button"
+                      onClick={handleSaveEditedLayer}
+                      disabled={isPending}
+                      className="rounded-lg bg-orange-600 px-3.5 py-2 text-xs font-medium text-white hover:bg-orange-700 disabled:opacity-50"
+                    >
+                      {isPending ? "Menyimpan..." : "Simpan Perubahan Jalan"}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={resetFormModes}
+                      disabled={isPending}
+                      className="rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50"
+                    >
+                      Batal
+                    </button>
+                  </div>
+                </div>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => startEditLayer("jalan")}
+                  className="rounded-lg bg-orange-600 px-4 py-2 text-xs font-medium text-white hover:bg-orange-700"
+                >
+                  Mulai Edit Jalan di Peta
+                </button>
+              )}
+            </div>
+
+            <div className="rounded-xl bg-white border border-slate-200 shadow-sm p-4 space-y-4">
+              <div className="flex items-center gap-2">
+                <Layers className="h-4 w-4 text-slate-700" />
+                <h2 className="text-sm font-bold text-slate-900">
+                  Atau Unggah File jalan.geojson Baru
+                </h2>
+              </div>
+              <p className="text-xs text-slate-600">
+                Jika Anda memperbarui jaringan jalan dari QGIS, unggah file
+                GeoJSON (LineString / MultiLineString) di sini.
+              </p>
+              <label className="inline-flex items-center gap-2 rounded-lg bg-slate-900 px-4 py-2 text-xs font-medium text-white hover:bg-slate-800 cursor-pointer">
+                <Upload className="h-4 w-4" />
+                {isPending ? "Mengunggah..." : "Unggah jalan.geojson"}
+                <input
+                  type="file"
+                  accept=".geojson,.json,application/geo+json,application/json"
+                  onChange={(e) => {
+                    void handleUploadGeoJSON(e, "jalan");
+                  }}
+                  disabled={isPending}
+                  className="hidden"
+                />
+              </label>
+            </div>
+          </div>
+        ) : null}
+
+        {/* Tab Edit Batas Wilayah (Terpisah) */}
+        {activeTab === "batas" ? (
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+            <div className="rounded-xl bg-white border border-slate-200 shadow-sm p-4 space-y-4">
+              <div className="flex items-center gap-2">
+                <Edit3 className="h-4 w-4 text-blue-600" />
+                <h2 className="text-sm font-bold text-slate-900">
+                  Edit Batas RT &amp; Batas Luar di Peta
+                </h2>
+              </div>
+              <p className="text-xs text-slate-600">
+                Pilih mode <strong>Bersinggungan</strong> agar titik perbatasan
+                antar-RT ikut bergeser bersama, atau pilih{" "}
+                <strong>Individual</strong> untuk mengedit satu RT saja.
+              </p>
+
+              {editingLayer === "batas_rt" || editingLayer === "batas_luar" ? (
+                <div className="rounded-lg bg-blue-50 border border-blue-200 p-3 space-y-3">
+                  <p className="text-xs font-medium text-blue-900">
                     Sedang mengedit:{" "}
                     <span className="font-bold uppercase">{editingLayer}</span>
                     {editingLayer === "batas_rt" ? (
@@ -953,13 +1033,13 @@ export default function AdminDashboard({
                   </p>
                   {editingLayer === "batas_rt" ? (
                     <div>
-                      <label className="block text-[11px] font-medium text-orange-900 mb-1">
+                      <label className="block text-[11px] font-medium text-blue-900 mb-1">
                         Mode Edit Batas RT:
                       </label>
                       <select
                         value={rtEditScope}
                         onChange={(e) => setRtEditScope(e.target.value)}
-                        className="w-full rounded-lg border border-orange-300 bg-white px-2.5 py-1.5 text-xs"
+                        className="w-full rounded-lg border border-blue-300 bg-white px-2.5 py-1.5 text-xs"
                       >
                         <option value="shared">
                           Semua RT (Bersinggungan / ikut bergeser bersama)
@@ -977,9 +1057,9 @@ export default function AdminDashboard({
                       type="button"
                       onClick={handleSaveEditedLayer}
                       disabled={isPending}
-                      className="rounded-lg bg-orange-600 px-3.5 py-2 text-xs font-medium text-white hover:bg-orange-700 disabled:opacity-50"
+                      className="rounded-lg bg-blue-600 px-3.5 py-2 text-xs font-medium text-white hover:bg-blue-700 disabled:opacity-50"
                     >
-                      {isPending ? "Menyimpan..." : "Simpan Perubahan Peta"}
+                      {isPending ? "Menyimpan..." : "Simpan Perubahan Batas"}
                     </button>
                     <button
                       type="button"
@@ -992,19 +1072,12 @@ export default function AdminDashboard({
                   </div>
                 </div>
               ) : (
-                <div className="space-y-2.5">
+                <div className="space-y-3">
                   <div className="flex flex-wrap gap-2">
                     <button
                       type="button"
-                      onClick={() => startEditLayer("jalan")}
-                      className="rounded-lg bg-orange-600 px-3.5 py-2 text-xs font-medium text-white hover:bg-orange-700"
-                    >
-                      Edit Jalan di Peta
-                    </button>
-                    <button
-                      type="button"
                       onClick={() => startEditLayer("batas_rt", "shared")}
-                      className="rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50"
+                      className="rounded-lg bg-blue-600 px-3.5 py-2 text-xs font-medium text-white hover:bg-blue-700"
                     >
                       Edit Batas RT (Bersinggungan)
                     </button>
@@ -1017,7 +1090,9 @@ export default function AdminDashboard({
                     </button>
                   </div>
                   <div className="flex items-center gap-2">
-                    <span className="text-xs text-slate-500">Atau edit RT individual:</span>
+                    <span className="text-xs text-slate-500">
+                      Atau edit RT individual:
+                    </span>
                     <select
                       defaultValue=""
                       onChange={(e) => {
@@ -1043,26 +1118,25 @@ export default function AdminDashboard({
               <div className="flex items-center gap-2">
                 <Layers className="h-4 w-4 text-slate-700" />
                 <h2 className="text-sm font-bold text-slate-900">
-                  Atau Unggah File GeoJSON Baru
+                  Atau Unggah File GeoJSON Batas Baru
                 </h2>
               </div>
               <p className="text-xs text-slate-600">
-                Unggah file GeoJSON (EPSG:4326) baru dari QGIS untuk mengganti
-                batas RT, batas luar, atau jaringan jalan sekaligus.
+                Unggah file GeoJSON (Polygon / MultiPolygon, EPSG:4326) dari
+                QGIS untuk mengganti lapisan batas RT atau batas luar.
               </p>
               <div className="space-y-3">
                 <div>
                   <label className="block text-xs font-medium text-slate-700 mb-1">
-                    Pilih Lapisan
+                    Pilih Lapisan Batas
                   </label>
                   <select
-                    value={uploadKode}
+                    value={uploadKode === "jalan" ? "batas_rt" : uploadKode}
                     onChange={(e) => setUploadKode(e.target.value as LapisanKode)}
                     className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm bg-white"
                   >
                     <option value="batas_rt">Batas RT (Polygon / MultiPolygon)</option>
                     <option value="batas_luar">Batas Luar (Polygon / MultiPolygon)</option>
-                    <option value="jalan">Jalan (LineString / MultiLineString)</option>
                   </select>
                 </div>
                 <label className="inline-flex items-center gap-2 rounded-lg bg-slate-900 px-4 py-2 text-xs font-medium text-white hover:bg-slate-800 cursor-pointer">

@@ -1,0 +1,282 @@
+"use client";
+
+import dynamic from "next/dynamic";
+import Link from "next/link";
+import { useMemo, useState } from "react";
+import { Layers, MapPin, Search, SlidersHorizontal, X } from "lucide-react";
+import type { LayerVisibility } from "@/components/map/PublicMap";
+import {
+  type Fasum,
+  type GeoJSONData,
+  type LapisanKode,
+  type RumahPublik,
+  RT_BG_CLASSES,
+  formatNoRumah,
+} from "@/types/peta";
+
+const PublicMap = dynamic(() => import("@/components/map/PublicMap"), {
+  ssr: false,
+  loading: () => (
+    <div className="h-full w-full flex items-center justify-center bg-slate-100 text-slate-500 text-sm">
+      Memuat peta Trosari 1...
+    </div>
+  ),
+});
+
+interface PublicMapShellProps {
+  rumahList: RumahPublik[];
+  fasumList: Fasum[];
+  lapisanMap: Partial<Record<LapisanKode, GeoJSONData>>;
+}
+
+export default function PublicMapShell({
+  rumahList,
+  fasumList,
+  lapisanMap,
+}: PublicMapShellProps) {
+  const [rtFilter, setRtFilter] = useState<number | "semua">("semua");
+  const [searchQuery, setSearchQuery] = useState("");
+  const [selectedRumahId, setSelectedRumahId] = useState<number | null>(null);
+  const [panelOpen, setPanelOpen] = useState(false);
+  const [layers, setLayers] = useState<LayerVisibility>({
+    batas_luar: true,
+    batas_rt: true,
+    jalan: true,
+    fasum: true,
+    rumah: true,
+  });
+
+  const filteredRumah = useMemo(() => {
+    if (rtFilter === "semua") return rumahList;
+    return rumahList.filter((r) => r.rt === rtFilter);
+  }, [rumahList, rtFilter]);
+
+  const rtCounts = useMemo(() => {
+    const counts: Record<number, number> = { 1: 0, 2: 0, 3: 0, 4: 0 };
+    for (const r of rumahList) {
+      counts[r.rt] = (counts[r.rt] ?? 0) + 1;
+    }
+    return counts;
+  }, [rumahList]);
+
+  const searchResults = useMemo(() => {
+    const q = searchQuery.trim().replace(/^0+/, "");
+    if (!q) return [];
+    return rumahList
+      .filter((r) => {
+        const padded = formatNoRumah(r.no_rumah);
+        return padded.includes(searchQuery.trim()) || String(r.no_rumah).includes(q);
+      })
+      .slice(0, 6);
+  }, [rumahList, searchQuery]);
+
+  function handleSearchSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    if (searchResults.length > 0) {
+      const target = searchResults[0];
+      setRtFilter("semua");
+      setSelectedRumahId(target.id);
+      setPanelOpen(false);
+    }
+  }
+
+  function toggleLayer(key: keyof LayerVisibility) {
+    setLayers((prev) => ({ ...prev, [key]: !prev[key] }));
+  }
+
+  return (
+    <div className="flex flex-col h-dvh w-full overflow-hidden bg-slate-50">
+      {/* Header */}
+      <header className="shrink-0 bg-white border-b border-slate-200 px-3 sm:px-5 py-2.5 flex items-center justify-between gap-3 z-20">
+        <div className="flex items-center gap-2.5 min-w-0">
+          <div className="h-8 w-8 rounded-lg bg-blue-600 text-white flex items-center justify-center shrink-0">
+            <MapPin className="h-4 w-4" />
+          </div>
+          <div className="min-w-0">
+            <h1 className="text-sm sm:text-base font-bold text-slate-900 truncate">
+              Peta Padukuhan Trosari 1
+            </h1>
+            <p className="text-xs text-slate-500 truncate">
+              Kalurahan Tepus, Gunungkidul &middot; {rumahList.length} Rumah
+            </p>
+          </div>
+        </div>
+
+        <div className="flex items-center gap-2 shrink-0">
+          <button
+            type="button"
+            onClick={() => setPanelOpen((v) => !v)}
+            className="md:hidden inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
+          >
+            {panelOpen ? <X className="h-4 w-4" /> : <SlidersHorizontal className="h-4 w-4" />}
+            Kontrol
+          </button>
+          <Link
+            href="/admin"
+            className="inline-flex items-center rounded-lg bg-slate-900 px-3 py-1.5 text-xs font-medium text-white hover:bg-slate-800"
+          >
+            Admin
+          </Link>
+        </div>
+      </header>
+
+      {/* Main content */}
+      <div className="relative flex-1 flex overflow-hidden">
+        {/* Sidebar kontrol (desktop selalu tampil, mobile toggle) */}
+        <aside
+          className={`${
+            panelOpen ? "translate-x-0" : "-translate-x-full md:translate-x-0"
+          } absolute md:static inset-y-0 left-0 z-10 w-72 sm:w-80 bg-white border-r border-slate-200 p-4 overflow-y-auto transition-transform duration-200 space-y-5 shadow-lg md:shadow-none`}
+        >
+          {/* Cari nomor rumah */}
+          <section className="space-y-2">
+            <label
+              htmlFor="cari-rumah"
+              className="text-xs font-semibold uppercase tracking-wider text-slate-500 block"
+            >
+              Cari Nomor Rumah
+            </label>
+            <form onSubmit={handleSearchSubmit} className="relative">
+              <Search className="h-4 w-4 text-slate-400 absolute left-3 top-2.5" />
+              <input
+                id="cari-rumah"
+                type="text"
+                inputMode="numeric"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder="Contoh: 012 atau 45"
+                className="w-full rounded-lg border border-slate-300 pl-9 pr-3 py-2 text-sm focus:border-blue-500 focus:outline-none"
+              />
+            </form>
+            {searchQuery.trim() && (
+              <div className="rounded-lg border border-slate-200 divide-y divide-slate-100 bg-slate-50">
+                {searchResults.length === 0 ? (
+                  <p className="px-3 py-2 text-xs text-slate-500">
+                    Nomor rumah tidak ditemukan.
+                  </p>
+                ) : (
+                  searchResults.map((r) => (
+                    <button
+                      key={r.id}
+                      type="button"
+                      onClick={() => {
+                        setRtFilter("semua");
+                        setSelectedRumahId(r.id);
+                        setPanelOpen(false);
+                      }}
+                      className="w-full px-3 py-2 text-left text-xs hover:bg-blue-50 flex items-center justify-between"
+                    >
+                      <span className="font-semibold text-slate-800">
+                        Rumah No. {formatNoRumah(r.no_rumah)}
+                      </span>
+                      <span className="text-slate-500">RT 00{r.rt}</span>
+                    </button>
+                  ))
+                )}
+              </div>
+            )}
+          </section>
+
+          {/* Filter RT */}
+          <section className="space-y-2">
+            <h2 className="text-xs font-semibold uppercase tracking-wider text-slate-500">
+              Filter per RT
+            </h2>
+            <div className="grid grid-cols-3 gap-1.5">
+              <button
+                type="button"
+                onClick={() => setRtFilter("semua")}
+                className={`rounded-lg px-2.5 py-1.5 text-xs font-medium border ${
+                  rtFilter === "semua"
+                    ? "bg-slate-900 text-white border-slate-900"
+                    : "bg-white text-slate-700 border-slate-300 hover:bg-slate-50"
+                }`}
+              >
+                Semua
+              </button>
+              {[1, 2, 3, 4].map((rt) => (
+                <button
+                  key={rt}
+                  type="button"
+                  onClick={() => setRtFilter(rt)}
+                  className={`rounded-lg px-2.5 py-1.5 text-xs font-medium border ${
+                    rtFilter === rt
+                      ? "bg-blue-600 text-white border-blue-600"
+                      : "bg-white text-slate-700 border-slate-300 hover:bg-slate-50"
+                  }`}
+                >
+                  RT 00{rt}
+                </button>
+              ))}
+            </div>
+          </section>
+
+          {/* Ringkasan per RT */}
+          <section className="space-y-2">
+            <h2 className="text-xs font-semibold uppercase tracking-wider text-slate-500">
+              Ringkasan Rumah per RT
+            </h2>
+            <div className="grid grid-cols-2 gap-2">
+              {[1, 2, 3, 4].map((rt) => (
+                <div
+                  key={rt}
+                  className="rounded-lg border border-slate-200 bg-slate-50 p-2.5 flex items-center justify-between"
+                >
+                  <div className="flex items-center gap-1.5">
+                    <span className={`h-2.5 w-2.5 rounded-full ${RT_BG_CLASSES[rt]}`} />
+                    <span className="text-xs font-medium text-slate-700">RT 00{rt}</span>
+                  </div>
+                  <span className="text-sm font-bold text-slate-900">{rtCounts[rt]}</span>
+                </div>
+              ))}
+            </div>
+          </section>
+
+          {/* Toggle Layer */}
+          <section className="space-y-2">
+            <h2 className="text-xs font-semibold uppercase tracking-wider text-slate-500 flex items-center gap-1.5">
+              <Layers className="h-3.5 w-3.5" />
+              Lapisan Peta
+            </h2>
+            <div className="space-y-1.5 text-sm">
+              {(
+                [
+                  { key: "rumah", label: `Titik Rumah (${filteredRumah.length})` },
+                  { key: "fasum", label: `Fasilitas Umum (${fasumList.length})` },
+                  { key: "jalan", label: "Jaringan Jalan" },
+                  { key: "batas_rt", label: "Batas RT" },
+                  { key: "batas_luar", label: "Batas Luar Padukuhan" },
+                ] as const
+              ).map((item) => (
+                <label
+                  key={item.key}
+                  className="flex items-center justify-between rounded-lg border border-slate-200 px-3 py-2 cursor-pointer hover:bg-slate-50"
+                >
+                  <span className="text-xs font-medium text-slate-700">{item.label}</span>
+                  <input
+                    type="checkbox"
+                    checked={layers[item.key]}
+                    onChange={() => toggleLayer(item.key)}
+                    className="h-4 w-4 accent-blue-600"
+                  />
+                </label>
+              ))}
+            </div>
+          </section>
+        </aside>
+
+        {/* Peta */}
+        <main className="flex-1 relative h-full">
+          <PublicMap
+            rumahList={filteredRumah}
+            fasumList={fasumList}
+            lapisanMap={lapisanMap}
+            layers={layers}
+            selectedRumahId={selectedRumahId}
+            onSelectRumah={(r) => setSelectedRumahId(r.id)}
+          />
+        </main>
+      </div>
+    </div>
+  );
+}

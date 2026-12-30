@@ -53,12 +53,19 @@ function boxesOverlap(a: Box, b: Box): boolean {
 
 export function computeLabelPlacements(
   map: L.Map,
-  points: Array<{ id: number; lat: number; lng: number }>
+  points: Array<{ id: number; lat: number; lng: number }>,
+  obstacles: Array<{ lat: number; lng: number }> = []
 ): Record<number, LabelPlacement> {
   const placed: Box[] = [];
   const result: Record<number, LabelPlacement> = {};
   const labelW = 24;
   const labelH = 12;
+
+  for (const obs of obstacles) {
+    const p = map.latLngToContainerPoint([obs.lat, obs.lng]);
+    // Kotak ikon fasum (18x18 di sekitar titik)
+    placed.push({ x1: p.x - 9, y1: p.y - 9, x2: p.x + 9, y2: p.y + 9 });
+  }
 
   for (const pt of points) {
     const p = map.latLngToContainerPoint([pt.lat, pt.lng]);
@@ -186,8 +193,8 @@ export function createFasumIcon(
 
   return L.divIcon({
     className: "",
-    html: `<div title="${jenis}" style="background:${matched.bg};color:#fff;width:26px;height:26px;border-radius:8px;border:2px solid #fff;display:flex;align-items:center;justify-content:center;${ring}${opacity}">${matched.svg}</div>`,
-    iconSize: [26, 26],
-    iconAnchor: [13, 13],
+    html: `<div title="${jenis}" style="background:${matched.bg};color:#fff;width:18px;height:18px;border-radius:5px;border:1.5px solid #fff;display:flex;align-items:center;justify-content:center;${ring}${opacity}"><div style="width:11px;height:11px;display:flex;align-items:center;justify-content:center;">${matched.svg}</div></div>`,
+    iconSize: [18, 18],
+    iconAnchor: [9, 9],
   });
 }

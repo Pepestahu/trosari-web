@@ -92,20 +92,20 @@ function MapController({
       return;
     }
     const timer = setTimeout(() => {
-      onPlacementsChange(computeLabelPlacements(map, rumahList));
+      onPlacementsChange(computeLabelPlacements(map, rumahList, fasumList));
     }, 120);
     return () => clearTimeout(timer);
-  }, [antiOverlap, rumahList, map, onPlacementsChange]);
+  }, [antiOverlap, rumahList, fasumList, map, onPlacementsChange]);
 
   useMapEvents({
     zoomend() {
       if (antiOverlap) {
-        onPlacementsChange(computeLabelPlacements(map, rumahList));
+        onPlacementsChange(computeLabelPlacements(map, rumahList, fasumList));
       }
     },
     moveend() {
       if (antiOverlap) {
-        onPlacementsChange(computeLabelPlacements(map, rumahList));
+        onPlacementsChange(computeLabelPlacements(map, rumahList, fasumList));
       }
     },
   });

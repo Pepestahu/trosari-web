@@ -32,8 +32,9 @@ yarn-error.log*
 .env*
 !.env.example
 
-# data warga, PDF cetak, dan kredensial lokal (jangan pernah di-commit)
+# data warga, PDF cetak, dokumentasi bahan, dan kredensial lokal (jangan pernah di-commit)
 /data/
+/dokumentasi bahan/
 kredensial.txt
 *.csv
 *.pdf

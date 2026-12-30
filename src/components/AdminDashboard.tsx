@@ -33,7 +33,9 @@ import {
   type GeoJSONData,
   type LapisanKode,
   type RumahAdmin,
+  type ZoomSensitivity,
   RT_BG_CLASSES,
+  ZOOM_SENSITIVITY_CONFIG,
   formatNoRumah,
 } from "@/types/peta";
 
@@ -76,6 +78,8 @@ export default function AdminDashboard({
   const [selectedRumahId, setSelectedRumahId] = useState<number | null>(null);
   const [selectedFasumId, setSelectedFasumId] = useState<number | null>(null);
   const [basemap, setBasemap] = useState<AdminBasemapMode>("satelit");
+  const [zoomSensitivity, setZoomSensitivity] =
+    useState<ZoomSensitivity>("sedang");
 
   // Mode tambah/edit
   const [pickMode, setPickMode] = useState<PickMode>("none");
@@ -539,35 +543,55 @@ export default function AdminDashboard({
       {/* Peta + Legenda (kanan di desktop, bawah di HP) */}
       <section className="flex flex-col lg:flex-row border-b border-slate-200 bg-white">
         <div className="h-[52vh] lg:h-[58vh] flex-1 relative">
-          <div className="absolute top-3 right-3 z-1000 inline-flex rounded-lg bg-white/95 border border-slate-300 shadow-sm p-0.5">
-            <button
-              type="button"
-              onClick={() => setBasemap("osm")}
-              className={`rounded-md px-2.5 py-1 text-[11px] font-medium ${
-                basemap === "osm"
-                  ? "bg-slate-900 text-white"
-                  : "text-slate-700 hover:bg-slate-100"
-              }`}
-            >
-              Peta OSM
-            </button>
-            <button
-              type="button"
-              onClick={() => setBasemap("satelit")}
-              className={`rounded-md px-2.5 py-1 text-[11px] font-medium ${
-                basemap === "satelit"
-                  ? "bg-slate-900 text-white"
-                  : "text-slate-700 hover:bg-slate-100"
-              }`}
-            >
-              Satelit
-            </button>
+          <div className="absolute top-3 right-3 z-1000 flex flex-wrap items-center gap-1.5">
+            <div className="inline-flex rounded-lg bg-white/95 border border-slate-300 shadow-sm p-0.5">
+              {(["halus", "sedang", "cepat"] as const).map((mode) => (
+                <button
+                  key={mode}
+                  type="button"
+                  onClick={() => setZoomSensitivity(mode)}
+                  title={`Sensitivitas zoom: ${ZOOM_SENSITIVITY_CONFIG[mode].label}`}
+                  className={`rounded-md px-2 py-1 text-[11px] font-medium ${
+                    zoomSensitivity === mode
+                      ? "bg-blue-600 text-white"
+                      : "text-slate-700 hover:bg-slate-100"
+                  }`}
+                >
+                  {ZOOM_SENSITIVITY_CONFIG[mode].label}
+                </button>
+              ))}
+            </div>
+            <div className="inline-flex rounded-lg bg-white/95 border border-slate-300 shadow-sm p-0.5">
+              <button
+                type="button"
+                onClick={() => setBasemap("osm")}
+                className={`rounded-md px-2.5 py-1 text-[11px] font-medium ${
+                  basemap === "osm"
+                    ? "bg-slate-900 text-white"
+                    : "text-slate-700 hover:bg-slate-100"
+                }`}
+              >
+                Peta OSM
+              </button>
+              <button
+                type="button"
+                onClick={() => setBasemap("satelit")}
+                className={`rounded-md px-2.5 py-1 text-[11px] font-medium ${
+                  basemap === "satelit"
+                    ? "bg-slate-900 text-white"
+                    : "text-slate-700 hover:bg-slate-100"
+                }`}
+              >
+                Satelit
+              </button>
+            </div>
           </div>
           <AdminMap
             rumahList={filteredRumah}
             fasumList={fasumList}
             lapisanMap={lapisanMap}
             basemap={basemap}
+            zoomSensitivity={zoomSensitivity}
             selectedRumahId={selectedRumahId}
             selectedFasumId={selectedFasumId}
             editingRumahId={editingRumahId}

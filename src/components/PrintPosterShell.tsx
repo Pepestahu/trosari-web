@@ -11,7 +11,9 @@ import {
   type GeoJSONData,
   type LapisanKode,
   type RumahAdmin,
+  type ZoomSensitivity,
   RT_COLORS,
+  ZOOM_SENSITIVITY_CONFIG,
   formatNoRumah,
 } from "@/types/peta";
 
@@ -49,6 +51,8 @@ export default function PrintPosterShell({
 }: PrintPosterShellProps) {
   const posterRef = useRef<HTMLElement | null>(null);
   const [basemap, setBasemap] = useState<"satelit" | "osm">("satelit");
+  const [zoomSensitivity, setZoomSensitivity] =
+    useState<ZoomSensitivity>("sedang");
   const [paperPreset, setPaperPreset] = useState<PaperPreset>("A3");
   const [customWidthMm, setCustomWidthMm] = useState("297");
   const [customHeightMm, setCustomHeightMm] = useState("420");
@@ -214,6 +218,26 @@ export default function PrintPosterShell({
             </select>
           </div>
 
+          <div className="flex items-center gap-2">
+            <span className="font-semibold text-slate-700">Sensitivitas Zoom:</span>
+            <div className="inline-flex rounded-lg border border-slate-300 p-0.5 bg-slate-50">
+              {(["halus", "sedang", "cepat"] as const).map((mode) => (
+                <button
+                  key={mode}
+                  type="button"
+                  onClick={() => setZoomSensitivity(mode)}
+                  className={`rounded-md px-2 py-1 text-xs font-medium ${
+                    zoomSensitivity === mode
+                      ? "bg-blue-600 text-white"
+                      : "text-slate-700 hover:bg-slate-100"
+                  }`}
+                >
+                  {ZOOM_SENSITIVITY_CONFIG[mode].label}
+                </button>
+              ))}
+            </div>
+          </div>
+
           {paperPreset === "custom" ? (
             <div className="flex flex-wrap items-center gap-2">
               <label className="text-slate-600">
@@ -298,6 +322,7 @@ export default function PrintPosterShell({
             fasumList={fasumList}
             lapisanMap={lapisanMap}
             basemap={basemap}
+            zoomSensitivity={zoomSensitivity}
           />
         </div>
 

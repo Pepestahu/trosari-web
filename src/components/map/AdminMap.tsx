@@ -20,7 +20,9 @@ import {
   type GeoJSONData,
   type LapisanKode,
   type RumahAdmin,
+  type ZoomSensitivity,
   RT_COLORS,
+  ZOOM_SENSITIVITY_CONFIG,
   formatNoRumah,
   getRtPolygonColor,
   parseRtNumber,
@@ -34,6 +36,7 @@ interface AdminMapProps {
   fasumList: Fasum[];
   lapisanMap: Partial<Record<LapisanKode, GeoJSONData>>;
   basemap: AdminBasemapMode;
+  zoomSensitivity: ZoomSensitivity;
   selectedRumahId: number | null;
   selectedFasumId: number | null;
   editingRumahId: number | null;
@@ -282,6 +285,7 @@ function AdminMapController({
   batasLuar,
   batasRt,
   rtFilter,
+  zoomSensitivity,
   rumahList,
   fasumList,
   selectedRumahId,
@@ -290,12 +294,22 @@ function AdminMapController({
   batasLuar?: GeoJSONData;
   batasRt?: GeoJSONData;
   rtFilter: number | "semua";
+  zoomSensitivity: ZoomSensitivity;
   rumahList: RumahAdmin[];
   fasumList: Fasum[];
   selectedRumahId: number | null;
   selectedFasumId: number | null;
 }) {
   const map = useMap();
+
+  useEffect(() => {
+    const cfg = ZOOM_SENSITIVITY_CONFIG[zoomSensitivity];
+    L.Util.setOptions(map, {
+      wheelPxPerZoomLevel: cfg.wheelPxPerZoomLevel,
+      zoomSnap: cfg.zoomSnap,
+      zoomDelta: cfg.zoomDelta,
+    });
+  }, [zoomSensitivity, map]);
   const prevRtFilterRef = useRef<number | "semua">(rtFilter);
   const fittedRef = useRef(false);
 
@@ -412,6 +426,7 @@ export default function AdminMap({
   fasumList,
   lapisanMap,
   basemap,
+  zoomSensitivity,
   selectedRumahId,
   selectedFasumId,
   editingRumahId,
@@ -471,6 +486,9 @@ export default function AdminMap({
       <MapContainer
         center={DEFAULT_CENTER}
         zoom={DEFAULT_ZOOM}
+        zoomSnap={0.25}
+        zoomDelta={0.5}
+        wheelPxPerZoomLevel={100}
         className="h-full w-full z-0"
         scrollWheelZoom={true}
       >
@@ -498,6 +516,7 @@ export default function AdminMap({
           batasLuar={lapisanMap.batas_luar}
           batasRt={lapisanMap.batas_rt}
           rtFilter={rtFilter}
+          zoomSensitivity={zoomSensitivity}
           rumahList={rumahList}
           fasumList={fasumList}
           selectedRumahId={selectedRumahId}

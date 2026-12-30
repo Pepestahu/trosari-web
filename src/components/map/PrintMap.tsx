@@ -10,7 +10,9 @@ import {
   type GeoJSONData,
   type LapisanKode,
   type RumahAdmin,
+  type ZoomSensitivity,
   RT_COLORS,
+  ZOOM_SENSITIVITY_CONFIG,
   formatNoRumah,
   getRtPolygonColor,
 } from "@/types/peta";
@@ -20,12 +22,28 @@ interface PrintMapProps {
   fasumList: Fasum[];
   lapisanMap: Partial<Record<LapisanKode, GeoJSONData>>;
   basemap: "satelit" | "osm";
+  zoomSensitivity: ZoomSensitivity;
 }
 
 const DEFAULT_CENTER: [number, number] = [-8.1285, 110.6745];
 
-function FitToBounds({ batasLuar }: { batasLuar?: GeoJSONData }) {
+function FitToBounds({
+  batasLuar,
+  zoomSensitivity,
+}: {
+  batasLuar?: GeoJSONData;
+  zoomSensitivity: ZoomSensitivity;
+}) {
   const map = useMap();
+
+  useEffect(() => {
+    const cfg = ZOOM_SENSITIVITY_CONFIG[zoomSensitivity];
+    L.Util.setOptions(map, {
+      wheelPxPerZoomLevel: cfg.wheelPxPerZoomLevel,
+      zoomSnap: cfg.zoomSnap,
+      zoomDelta: cfg.zoomDelta,
+    });
+  }, [zoomSensitivity, map]);
 
   useEffect(() => {
     if (!batasLuar?.features?.length) return;
@@ -59,6 +77,7 @@ export default function PrintMap({
   fasumList,
   lapisanMap,
   basemap,
+  zoomSensitivity,
 }: PrintMapProps) {
   const keyPrefix = useMemo(() => basemap, [basemap]);
 
@@ -67,6 +86,9 @@ export default function PrintMap({
       <MapContainer
         center={DEFAULT_CENTER}
         zoom={16}
+        zoomSnap={0.25}
+        zoomDelta={0.5}
+        wheelPxPerZoomLevel={100}
         zoomControl={false}
         attributionControl={true}
         className="h-full w-full z-0"
@@ -91,7 +113,10 @@ export default function PrintMap({
           />
         )}
 
-        <FitToBounds batasLuar={lapisanMap.batas_luar} />
+        <FitToBounds
+          batasLuar={lapisanMap.batas_luar}
+          zoomSensitivity={zoomSensitivity}
+        />
 
         {lapisanMap.batas_luar && (
           <GeoJSON

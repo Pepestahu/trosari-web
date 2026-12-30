@@ -10,7 +10,9 @@ import {
   type GeoJSONData,
   type LapisanKode,
   type RumahPublik,
+  type ZoomSensitivity,
   RT_BG_CLASSES,
+  ZOOM_SENSITIVITY_CONFIG,
   formatNoRumah,
 } from "@/types/peta";
 
@@ -40,6 +42,8 @@ export default function PublicMapShell({
   const [selectedRumahId, setSelectedRumahId] = useState<number | null>(null);
   const [selectedFasumId, setSelectedFasumId] = useState<number | null>(null);
   const [basemap, setBasemap] = useState<BasemapMode>("satelit");
+  const [zoomSensitivity, setZoomSensitivity] =
+    useState<ZoomSensitivity>("sedang");
   const [panelOpen, setPanelOpen] = useState(false);
   const [layers, setLayers] = useState<LayerVisibility>({
     batas_luar: true,
@@ -378,6 +382,29 @@ export default function PublicMapShell({
             </div>
           </section>
 
+          {/* Sensitivitas Zoom */}
+          <section className="space-y-2">
+            <h2 className="text-xs font-semibold uppercase tracking-wider text-slate-500">
+              Sensitivitas Zoom
+            </h2>
+            <div className="grid grid-cols-3 gap-1.5">
+              {(["halus", "sedang", "cepat"] as const).map((mode) => (
+                <button
+                  key={mode}
+                  type="button"
+                  onClick={() => setZoomSensitivity(mode)}
+                  className={`rounded-lg px-2 py-1.5 text-xs font-medium border ${
+                    zoomSensitivity === mode
+                      ? "bg-slate-900 text-white border-slate-900"
+                      : "bg-white text-slate-700 border-slate-300 hover:bg-slate-50"
+                  }`}
+                >
+                  {ZOOM_SENSITIVITY_CONFIG[mode].label}
+                </button>
+              ))}
+            </div>
+          </section>
+
           {/* Toggle Layer */}
           <section className="space-y-2">
             <h2 className="text-xs font-semibold uppercase tracking-wider text-slate-500 flex items-center gap-1.5">
@@ -443,6 +470,7 @@ export default function PublicMapShell({
             lapisanMap={lapisanMap}
             layers={layers}
             basemap={basemap}
+            zoomSensitivity={zoomSensitivity}
             rtFilter={rtFilter}
             selectedRumahId={selectedRumahId}
             selectedFasumId={selectedFasumId}

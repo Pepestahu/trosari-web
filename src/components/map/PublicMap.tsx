@@ -17,7 +17,9 @@ import {
   type GeoJSONData,
   type LapisanKode,
   type RumahPublik,
+  type ZoomSensitivity,
   RT_COLORS,
+  ZOOM_SENSITIVITY_CONFIG,
   formatNoRumah,
   getRtPolygonColor,
   parseRtNumber,
@@ -39,6 +41,7 @@ interface PublicMapProps {
   lapisanMap: Partial<Record<LapisanKode, GeoJSONData>>;
   layers: LayerVisibility;
   basemap: BasemapMode;
+  zoomSensitivity: ZoomSensitivity;
   rtFilter: number | "semua";
   selectedRumahId: number | null;
   selectedFasumId: number | null;
@@ -53,6 +56,7 @@ function MapController({
   batasLuar,
   batasRt,
   rtFilter,
+  zoomSensitivity,
   rumahList,
   fasumList,
   selectedRumahId,
@@ -61,12 +65,22 @@ function MapController({
   batasLuar?: GeoJSONData;
   batasRt?: GeoJSONData;
   rtFilter: number | "semua";
+  zoomSensitivity: ZoomSensitivity;
   rumahList: RumahPublik[];
   fasumList: Fasum[];
   selectedRumahId: number | null;
   selectedFasumId: number | null;
 }) {
   const map = useMap();
+
+  useEffect(() => {
+    const cfg = ZOOM_SENSITIVITY_CONFIG[zoomSensitivity];
+    L.Util.setOptions(map, {
+      wheelPxPerZoomLevel: cfg.wheelPxPerZoomLevel,
+      zoomSnap: cfg.zoomSnap,
+      zoomDelta: cfg.zoomDelta,
+    });
+  }, [zoomSensitivity, map]);
 
   useEffect(() => {
     if (rtFilter !== "semua" && batasRt?.features?.length) {
@@ -148,6 +162,7 @@ export default function PublicMap({
   lapisanMap,
   layers,
   basemap,
+  zoomSensitivity,
   rtFilter,
   selectedRumahId,
   selectedFasumId,
@@ -178,6 +193,9 @@ export default function PublicMap({
     <MapContainer
       center={DEFAULT_CENTER}
       zoom={DEFAULT_ZOOM}
+      zoomSnap={0.25}
+      zoomDelta={0.5}
+      wheelPxPerZoomLevel={100}
       className="h-full w-full z-0"
       scrollWheelZoom={true}
     >
@@ -203,6 +221,7 @@ export default function PublicMap({
         batasLuar={lapisanMap.batas_luar}
         batasRt={lapisanMap.batas_rt}
         rtFilter={rtFilter}
+        zoomSensitivity={zoomSensitivity}
         rumahList={rumahList}
         fasumList={fasumList}
         selectedRumahId={selectedRumahId}

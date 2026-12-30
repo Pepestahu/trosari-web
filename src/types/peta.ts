@@ -78,3 +78,29 @@ export function parseRtNumber(rtValue: unknown): number | null {
   }
   return null;
 }
+
+export type ZoomSensitivity = "halus" | "sedang" | "cepat";
+
+export const ZOOM_SENSITIVITY_CONFIG: Record<
+  ZoomSensitivity,
+  { label: string; wheelPxPerZoomLevel: number; zoomSnap: number; zoomDelta: number }
+> = {
+  halus: {
+    label: "Halus",
+    wheelPxPerZoomLevel: 180,
+    zoomSnap: 0.25,
+    zoomDelta: 0.25,
+  },
+  sedang: {
+    label: "Sedang",
+    wheelPxPerZoomLevel: 100,
+    zoomSnap: 0.25,
+    zoomDelta: 0.5,
+  },
+  cepat: {
+    label: "Cepat",
+    wheelPxPerZoomLevel: 50,
+    zoomSnap: 0.5,
+    zoomDelta: 1,
+  },
+};

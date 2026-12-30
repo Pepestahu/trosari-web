@@ -2,8 +2,10 @@
 
 import dynamic from "next/dynamic";
 import Link from "next/link";
-import { useMemo, useState } from "react";
-import { ArrowLeft, Printer } from "lucide-react";
+import { useMemo, useRef, useState } from "react";
+import { ArrowLeft, Download, Printer } from "lucide-react";
+import { domToPng } from "modern-screenshot";
+import { jsPDF } from "jspdf";
 import {
   type Fasum,
   type GeoJSONData,
@@ -28,12 +30,39 @@ interface PrintPosterShellProps {
   lapisanMap: Partial<Record<LapisanKode, GeoJSONData>>;
 }
 
+type PaperPreset = "A3" | "A4" | "A2" | "F4" | "custom";
+
+const PAPER_PRESETS: Record<
+  Exclude<PaperPreset, "custom">,
+  { label: string; widthMm: number; heightMm: number }
+> = {
+  A3: { label: "A3 (297 × 420 mm)", widthMm: 297, heightMm: 420 },
+  A4: { label: "A4 (210 × 297 mm)", widthMm: 210, heightMm: 297 },
+  A2: { label: "A2 (420 × 594 mm)", widthMm: 420, heightMm: 594 },
+  F4: { label: "F4 / Folio (215 × 330 mm)", widthMm: 215, heightMm: 330 },
+};
+
 export default function PrintPosterShell({
   rumahList,
   fasumList,
   lapisanMap,
 }: PrintPosterShellProps) {
+  const posterRef = useRef<HTMLElement | null>(null);
   const [basemap, setBasemap] = useState<"satelit" | "osm">("satelit");
+  const [paperPreset, setPaperPreset] = useState<PaperPreset>("A3");
+  const [customWidthMm, setCustomWidthMm] = useState("297");
+  const [customHeightMm, setCustomHeightMm] = useState("420");
+  const [downloading, setDownloading] = useState(false);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+
+  const pageDimensions = useMemo(() => {
+    if (paperPreset !== "custom") {
+      return PAPER_PRESETS[paperPreset];
+    }
+    const w = Math.max(100, Math.min(2000, Number(customWidthMm) || 297));
+    const h = Math.max(100, Math.min(2000, Number(customHeightMm) || 420));
+    return { label: "Custom", widthMm: w, heightMm: h };
+  }, [paperPreset, customWidthMm, customHeightMm]);
 
   const rumahByRt = useMemo(() => {
     const groups: Record<number, RumahAdmin[]> = { 1: [], 2: [], 3: [], 4: [] };
@@ -48,11 +77,68 @@ export default function PrintPosterShell({
     return groups;
   }, [rumahList]);
 
+  async function handleDownloadPdf() {
+    if (!posterRef.current) return;
+    setErrorMsg(null);
+    setDownloading(true);
+
+    try {
+      const node = posterRef.current;
+      const dataUrl = await domToPng(node, {
+        scale: 2,
+        backgroundColor: "#ffffff",
+      });
+
+      const img = new Image();
+      img.src = dataUrl;
+      await new Promise<void>((resolve, reject) => {
+        img.onload = () => resolve();
+        img.onerror = () => reject(new Error("Gagal memuat hasil tangkapan peta."));
+      });
+
+      const { widthMm, heightMm } = pageDimensions;
+      const orientation = widthMm > heightMm ? "landscape" : "portrait";
+      const pdf = new jsPDF({
+        orientation,
+        unit: "mm",
+        format: [widthMm, heightMm],
+      });
+
+      const marginMm = 5;
+      const availW = widthMm - marginMm * 2;
+      const availH = heightMm - marginMm * 2;
+      const imgRatio = img.width / img.height;
+      const pageRatio = availW / availH;
+
+      let renderW = availW;
+      let renderH = availW / imgRatio;
+      if (imgRatio < pageRatio) {
+        renderH = availH;
+        renderW = availH * imgRatio;
+      }
+
+      const offsetX = (widthMm - renderW) / 2;
+      const offsetY = (heightMm - renderH) / 2;
+
+      pdf.addImage(dataUrl, "PNG", offsetX, offsetY, renderW, renderH, undefined, "FAST");
+      const dateStr = new Date().toISOString().slice(0, 10);
+      pdf.save(`peta-trosari1-${paperPreset.toLowerCase()}-${dateStr}.pdf`);
+    } catch (err) {
+      setErrorMsg(
+        err instanceof Error
+          ? `Gagal membuat PDF: ${err.message}`
+          : "Gagal membuat file PDF. Coba lagi."
+      );
+    } finally {
+      setDownloading(false);
+    }
+  }
+
   return (
     <div className="min-h-screen bg-slate-200 py-4 px-2 sm:px-6 print:bg-white print:p-0">
       {/* Toolbar Kontrol (disembunyikan saat print/PDF) */}
-      <div className="max-w-[1050px] mx-auto mb-4 rounded-xl bg-white border border-slate-300 p-3 flex flex-wrap items-center justify-between gap-3 shadow-sm print:hidden">
-        <div className="flex items-center gap-3">
+      <div className="max-w-[1050px] mx-auto mb-4 rounded-xl bg-white border border-slate-300 p-3 space-y-3 shadow-sm print:hidden">
+        <div className="flex flex-wrap items-center justify-between gap-3">
           <Link
             href="/admin"
             className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
@@ -60,61 +146,127 @@ export default function PrintPosterShell({
             <ArrowLeft className="h-3.5 w-3.5" />
             Kembali ke Admin
           </Link>
-          <p className="text-xs text-slate-600 hidden sm:block">
-            Saat dialog cetak terbuka, pilih <strong>Save as PDF</strong> (kertas A3/A4 Portrait) dan aktifkan <strong>Background graphics</strong>.
-          </p>
-        </div>
 
-        <div className="flex items-center gap-2">
-          <div className="inline-flex rounded-lg border border-slate-300 p-0.5 bg-slate-50">
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="inline-flex rounded-lg border border-slate-300 p-0.5 bg-slate-50">
+              <button
+                type="button"
+                onClick={() => setBasemap("satelit")}
+                className={`rounded-md px-2.5 py-1 text-xs font-medium ${
+                  basemap === "satelit"
+                    ? "bg-slate-900 text-white"
+                    : "text-slate-700 hover:bg-slate-100"
+                }`}
+              >
+                Satelit
+              </button>
+              <button
+                type="button"
+                onClick={() => setBasemap("osm")}
+                className={`rounded-md px-2.5 py-1 text-xs font-medium ${
+                  basemap === "osm"
+                    ? "bg-slate-900 text-white"
+                    : "text-slate-700 hover:bg-slate-100"
+                }`}
+              >
+                Peta OSM
+              </button>
+            </div>
+
             <button
               type="button"
-              onClick={() => setBasemap("satelit")}
-              className={`rounded-md px-2.5 py-1 text-xs font-medium ${
-                basemap === "satelit"
-                  ? "bg-slate-900 text-white"
-                  : "text-slate-700 hover:bg-slate-100"
-              }`}
+              onClick={handleDownloadPdf}
+              disabled={downloading}
+              className="inline-flex items-center gap-1.5 rounded-lg bg-blue-600 px-4 py-2 text-xs font-semibold text-white hover:bg-blue-700 disabled:opacity-50"
             >
-              Satelit
+              <Download className="h-4 w-4" />
+              {downloading ? "Membuat PDF..." : "Unduh PDF"}
             </button>
+
             <button
               type="button"
-              onClick={() => setBasemap("osm")}
-              className={`rounded-md px-2.5 py-1 text-xs font-medium ${
-                basemap === "osm"
-                  ? "bg-slate-900 text-white"
-                  : "text-slate-700 hover:bg-slate-100"
-              }`}
+              onClick={() => window.print()}
+              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50"
             >
-              Peta OSM
+              <Printer className="h-3.5 w-3.5" />
+              Print
             </button>
           </div>
-          <button
-            type="button"
-            onClick={() => window.print()}
-            className="inline-flex items-center gap-1.5 rounded-lg bg-blue-600 px-4 py-2 text-xs font-semibold text-white hover:bg-blue-700"
-          >
-            <Printer className="h-4 w-4" />
-            Cetak / Simpan PDF
-          </button>
         </div>
+
+        {/* Pengaturan Template Size & Custom Size */}
+        <div className="pt-2 border-t border-slate-200 flex flex-wrap items-center gap-3 text-xs">
+          <div className="flex items-center gap-2">
+            <label htmlFor="paper-preset" className="font-semibold text-slate-700">
+              Ukuran Kertas PDF:
+            </label>
+            <select
+              id="paper-preset"
+              value={paperPreset}
+              onChange={(e) => setPaperPreset(e.target.value as PaperPreset)}
+              className="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs"
+            >
+              <option value="A3">{PAPER_PRESETS.A3.label}</option>
+              <option value="A4">{PAPER_PRESETS.A4.label}</option>
+              <option value="A2">{PAPER_PRESETS.A2.label}</option>
+              <option value="F4">{PAPER_PRESETS.F4.label}</option>
+              <option value="custom">Custom (atur sendiri mm)</option>
+            </select>
+          </div>
+
+          {paperPreset === "custom" ? (
+            <div className="flex flex-wrap items-center gap-2">
+              <label className="text-slate-600">
+                Lebar (mm):
+                <input
+                  type="number"
+                  min={100}
+                  max={2000}
+                  value={customWidthMm}
+                  onChange={(e) => setCustomWidthMm(e.target.value)}
+                  className="ml-1.5 w-20 rounded-lg border border-slate-300 px-2 py-1 text-xs"
+                />
+              </label>
+              <label className="text-slate-600">
+                Tinggi (mm):
+                <input
+                  type="number"
+                  min={100}
+                  max={2000}
+                  value={customHeightMm}
+                  onChange={(e) => setCustomHeightMm(e.target.value)}
+                  className="ml-1.5 w-20 rounded-lg border border-slate-300 px-2 py-1 text-xs"
+                />
+              </label>
+            </div>
+          ) : (
+            <span className="text-slate-500">
+              Output: {pageDimensions.widthMm} &times; {pageDimensions.heightMm} mm
+            </span>
+          )}
+        </div>
+
+        {errorMsg ? (
+          <div className="rounded-lg bg-red-50 border border-red-200 px-3 py-2 text-xs text-red-700">
+            {errorMsg}
+          </div>
+        ) : null}
       </div>
 
       {/* Kanvas Poster Cetak */}
-      <article className="max-w-[1050px] mx-auto bg-white border-2 border-slate-900 p-3 sm:p-4 shadow-lg print:shadow-none print:max-w-none print:w-full print:border print:p-2">
+      <article
+        ref={posterRef}
+        className="max-w-[1050px] mx-auto bg-white border-2 border-slate-900 p-3 sm:p-4 shadow-lg print:shadow-none print:max-w-none print:w-full print:border print:p-2"
+      >
         {/* Header */}
         <header className="border-2 border-slate-900 px-3 py-2.5 mb-2.5 grid grid-cols-[90px_1fr_160px] sm:grid-cols-[120px_1fr_210px] items-center gap-3">
-          <div className="flex flex-col items-center justify-center text-center border-r border-slate-200 pr-2">
-            <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500">
-              Padukuhan
-            </span>
-            <span className="text-sm sm:text-base font-extrabold text-slate-900">
-              TROSARI 1
-            </span>
-            <span className="text-[9px] text-slate-500">
-              Gunungkidul
-            </span>
+          <div className="flex items-center justify-center">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src="/kabupaten-gunungkidul.png"
+              alt="Logo Kabupaten Gunungkidul"
+              className="h-14 sm:h-16 w-auto object-contain"
+            />
           </div>
 
           <div className="text-center">
@@ -161,9 +313,7 @@ export default function PrintPosterShell({
                 </h2>
                 <table className="w-full border-collapse border border-slate-800">
                   <thead>
-                    <tr
-                      style={{ backgroundColor: color, color: "#ffffff" }}
-                    >
+                    <tr style={{ backgroundColor: color, color: "#ffffff" }}>
                       <th className="border border-slate-800 px-1 py-0.5 text-center w-9">
                         nomor
                       </th>

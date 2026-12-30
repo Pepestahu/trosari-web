@@ -78,6 +78,7 @@ export default function PrintMap({
             url="https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}"
             maxNativeZoom={17}
             maxZoom={20}
+            crossOrigin="anonymous"
           />
         ) : (
           <TileLayer
@@ -86,6 +87,7 @@ export default function PrintMap({
             url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
             maxNativeZoom={19}
             maxZoom={20}
+            crossOrigin="anonymous"
           />
         )}
 

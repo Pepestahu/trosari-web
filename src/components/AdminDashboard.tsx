@@ -74,7 +74,7 @@ export default function AdminDashboard({
 
   const [selectedRumahId, setSelectedRumahId] = useState<number | null>(null);
   const [selectedFasumId, setSelectedFasumId] = useState<number | null>(null);
-  const [basemap, setBasemap] = useState<AdminBasemapMode>("osm");
+  const [basemap, setBasemap] = useState<AdminBasemapMode>("satelit");
 
   // Mode tambah/edit
   const [pickMode, setPickMode] = useState<PickMode>("none");

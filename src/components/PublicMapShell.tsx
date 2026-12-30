@@ -39,7 +39,7 @@ export default function PublicMapShell({
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedRumahId, setSelectedRumahId] = useState<number | null>(null);
   const [selectedFasumId, setSelectedFasumId] = useState<number | null>(null);
-  const [basemap, setBasemap] = useState<BasemapMode>("osm");
+  const [basemap, setBasemap] = useState<BasemapMode>("satelit");
   const [panelOpen, setPanelOpen] = useState(false);
   const [layers, setLayers] = useState<LayerVisibility>({
     batas_luar: true,
@@ -413,6 +413,30 @@ export default function PublicMapShell({
 
         {/* Peta */}
         <main className="flex-1 relative h-full">
+          <div className="absolute top-3 right-3 z-1000 inline-flex rounded-lg bg-white/95 border border-slate-300 shadow-sm p-0.5">
+            <button
+              type="button"
+              onClick={() => setBasemap("satelit")}
+              className={`rounded-md px-2.5 py-1 text-[11px] font-medium ${
+                basemap === "satelit"
+                  ? "bg-slate-900 text-white"
+                  : "text-slate-700 hover:bg-slate-100"
+              }`}
+            >
+              Satelit
+            </button>
+            <button
+              type="button"
+              onClick={() => setBasemap("osm")}
+              className={`rounded-md px-2.5 py-1 text-[11px] font-medium ${
+                basemap === "osm"
+                  ? "bg-slate-900 text-white"
+                  : "text-slate-700 hover:bg-slate-100"
+              }`}
+            >
+              Peta OSM
+            </button>
+          </div>
           <PublicMap
             rumahList={filteredRumah}
             fasumList={filteredFasum}

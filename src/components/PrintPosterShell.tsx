@@ -1,0 +1,275 @@
+"use client";
+
+import dynamic from "next/dynamic";
+import Link from "next/link";
+import { useMemo, useState } from "react";
+import { ArrowLeft, Printer } from "lucide-react";
+import {
+  type Fasum,
+  type GeoJSONData,
+  type LapisanKode,
+  type RumahAdmin,
+  RT_COLORS,
+  formatNoRumah,
+} from "@/types/peta";
+
+const PrintMap = dynamic(() => import("@/components/map/PrintMap"), {
+  ssr: false,
+  loading: () => (
+    <div className="h-full w-full flex items-center justify-center bg-slate-100 text-slate-500 text-xs">
+      Memuat peta cetak...
+    </div>
+  ),
+});
+
+interface PrintPosterShellProps {
+  rumahList: RumahAdmin[];
+  fasumList: Fasum[];
+  lapisanMap: Partial<Record<LapisanKode, GeoJSONData>>;
+}
+
+export default function PrintPosterShell({
+  rumahList,
+  fasumList,
+  lapisanMap,
+}: PrintPosterShellProps) {
+  const [basemap, setBasemap] = useState<"satelit" | "osm">("satelit");
+
+  const rumahByRt = useMemo(() => {
+    const groups: Record<number, RumahAdmin[]> = { 1: [], 2: [], 3: [], 4: [] };
+    for (const r of rumahList) {
+      if (groups[r.rt]) {
+        groups[r.rt].push(r);
+      }
+    }
+    for (const rt of [1, 2, 3, 4]) {
+      groups[rt].sort((a, b) => a.no_rumah - b.no_rumah);
+    }
+    return groups;
+  }, [rumahList]);
+
+  return (
+    <div className="min-h-screen bg-slate-200 py-4 px-2 sm:px-6 print:bg-white print:p-0">
+      {/* Toolbar Kontrol (disembunyikan saat print/PDF) */}
+      <div className="max-w-[1050px] mx-auto mb-4 rounded-xl bg-white border border-slate-300 p-3 flex flex-wrap items-center justify-between gap-3 shadow-sm print:hidden">
+        <div className="flex items-center gap-3">
+          <Link
+            href="/admin"
+            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
+          >
+            <ArrowLeft className="h-3.5 w-3.5" />
+            Kembali ke Admin
+          </Link>
+          <p className="text-xs text-slate-600 hidden sm:block">
+            Saat dialog cetak terbuka, pilih <strong>Save as PDF</strong> (kertas A3/A4 Portrait) dan aktifkan <strong>Background graphics</strong>.
+          </p>
+        </div>
+
+        <div className="flex items-center gap-2">
+          <div className="inline-flex rounded-lg border border-slate-300 p-0.5 bg-slate-50">
+            <button
+              type="button"
+              onClick={() => setBasemap("satelit")}
+              className={`rounded-md px-2.5 py-1 text-xs font-medium ${
+                basemap === "satelit"
+                  ? "bg-slate-900 text-white"
+                  : "text-slate-700 hover:bg-slate-100"
+              }`}
+            >
+              Satelit
+            </button>
+            <button
+              type="button"
+              onClick={() => setBasemap("osm")}
+              className={`rounded-md px-2.5 py-1 text-xs font-medium ${
+                basemap === "osm"
+                  ? "bg-slate-900 text-white"
+                  : "text-slate-700 hover:bg-slate-100"
+              }`}
+            >
+              Peta OSM
+            </button>
+          </div>
+          <button
+            type="button"
+            onClick={() => window.print()}
+            className="inline-flex items-center gap-1.5 rounded-lg bg-blue-600 px-4 py-2 text-xs font-semibold text-white hover:bg-blue-700"
+          >
+            <Printer className="h-4 w-4" />
+            Cetak / Simpan PDF
+          </button>
+        </div>
+      </div>
+
+      {/* Kanvas Poster Cetak */}
+      <article className="max-w-[1050px] mx-auto bg-white border-2 border-slate-900 p-3 sm:p-4 shadow-lg print:shadow-none print:max-w-none print:w-full print:border print:p-2">
+        {/* Header */}
+        <header className="border-2 border-slate-900 px-3 py-2.5 mb-2.5 grid grid-cols-[90px_1fr_160px] sm:grid-cols-[120px_1fr_210px] items-center gap-3">
+          <div className="flex flex-col items-center justify-center text-center border-r border-slate-200 pr-2">
+            <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500">
+              Padukuhan
+            </span>
+            <span className="text-sm sm:text-base font-extrabold text-slate-900">
+              TROSARI 1
+            </span>
+            <span className="text-[9px] text-slate-500">
+              Gunungkidul
+            </span>
+          </div>
+
+          <div className="text-center">
+            <h1 className="text-lg sm:text-2xl font-black tracking-wide text-slate-900 font-serif">
+              PETA PADUKUHAN TROSARI 1
+            </h1>
+            <p className="text-xs sm:text-sm font-semibold text-slate-800 mt-0.5">
+              KALURAHAN TEPUS, KAPANEWON TEPUS
+            </p>
+            <p className="text-xs sm:text-sm font-semibold text-slate-800">
+              KABUPATEN GUNUNGKIDUL
+            </p>
+          </div>
+
+          <div className="flex justify-end">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src="/logo.png"
+              alt="Logo Universitas Duta Bangsa Surakarta & KKN-T Kelompok 40 2026"
+              className="h-14 sm:h-16 w-auto object-contain"
+            />
+          </div>
+        </header>
+
+        {/* Wilayah Map */}
+        <div className="border-2 border-slate-900 h-[430px] sm:h-[520px] print:h-[440px] mb-3 overflow-hidden">
+          <PrintMap
+            rumahList={rumahList}
+            fasumList={fasumList}
+            lapisanMap={lapisanMap}
+            basemap={basemap}
+          />
+        </div>
+
+        {/* Daftar Pemilik Rumah per RT + Legenda */}
+        <div className="grid grid-cols-2 sm:grid-cols-5 print:grid-cols-5 gap-2 items-start">
+          {[1, 2, 3, 4].map((rt) => {
+            const color = RT_COLORS[rt];
+            const items = rumahByRt[rt] ?? [];
+            return (
+              <div key={rt} className="text-[9px] leading-tight">
+                <h2 className="font-bold text-[10px] text-slate-900 mb-0.5">
+                  RT 00{rt}
+                </h2>
+                <table className="w-full border-collapse border border-slate-800">
+                  <thead>
+                    <tr
+                      style={{ backgroundColor: color, color: "#ffffff" }}
+                    >
+                      <th className="border border-slate-800 px-1 py-0.5 text-center w-9">
+                        nomor
+                      </th>
+                      <th className="border border-slate-800 px-1 py-0.5 text-left">
+                        nama
+                      </th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {items.map((r) => (
+                      <tr key={r.id}>
+                        <td
+                          className="border border-slate-800 px-1 py-[1px] text-center font-bold text-white"
+                          style={{ backgroundColor: color }}
+                        >
+                          {formatNoRumah(r.no_rumah)}
+                        </td>
+                        <td className="border border-slate-800 px-1 py-[1px] font-medium text-slate-900 uppercase truncate max-w-[120px]">
+                          {r.nama}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            );
+          })}
+
+          {/* Kolom Legenda */}
+          <div className="col-span-2 sm:col-span-1 print:col-span-1 border border-slate-800 p-2 text-[9px] space-y-2">
+            <div>
+              <h3 className="font-bold text-[10px] text-slate-900 mb-1 uppercase">
+                Fasilitas Umum
+              </h3>
+              <ul className="space-y-1">
+                {[
+                  { label: "balai dusun", bg: "#4f46e5" },
+                  { label: "masjid", bg: "#059669" },
+                  { label: "pos kamling", bg: "#d97706" },
+                  { label: "tower", bg: "#e11d48" },
+                  { label: "bak umum", bg: "#0284c7" },
+                ].map((item) => (
+                  <li key={item.label} className="flex items-center gap-1.5">
+                    <span
+                      className="inline-block h-2.5 w-2.5 rounded-sm shrink-0"
+                      style={{ backgroundColor: item.bg }}
+                    />
+                    <span className="text-slate-800">{item.label}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+
+            <div>
+              <h3 className="font-bold text-[10px] text-slate-900 mb-1 uppercase">
+                Batas Wilayah RT
+              </h3>
+              <ul className="space-y-1">
+                {[
+                  { label: "RT 1", color: RT_COLORS[1] },
+                  { label: "RT 2", color: RT_COLORS[2] },
+                  { label: "RT 3", color: RT_COLORS[3] },
+                  { label: "RT 4", color: RT_COLORS[4] },
+                  { label: "Sultan Ground", color: "#78716c" },
+                ].map((item) => (
+                  <li key={item.label} className="flex items-center gap-1.5">
+                    <span
+                      className="inline-block h-2.5 w-3.5 border shrink-0"
+                      style={{
+                        borderColor: item.color,
+                        backgroundColor: `${item.color}33`,
+                      }}
+                    />
+                    <span className="text-slate-800">{item.label}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+
+            <div>
+              <h3 className="font-bold text-[10px] text-slate-900 mb-1 uppercase">
+                Titik Rumah &amp; Batas
+              </h3>
+              <ul className="space-y-1">
+                {[1, 2, 3, 4].map((rt) => (
+                  <li key={rt} className="flex items-center gap-1.5">
+                    <span
+                      className="inline-block h-2.5 w-2.5 rounded-full shrink-0"
+                      style={{ backgroundColor: RT_COLORS[rt] }}
+                    />
+                    <span className="text-slate-800">RT 00{rt}</span>
+                  </li>
+                ))}
+                <li className="flex items-center gap-1.5">
+                  <span className="inline-block h-2.5 w-3.5 border-2 border-dashed border-slate-900 shrink-0" />
+                  <span className="text-slate-800">batas dusun</span>
+                </li>
+                <li className="flex items-center gap-1.5">
+                  <span className="inline-block h-0.5 w-3.5 bg-amber-500 shrink-0" />
+                  <span className="text-slate-800">jalan</span>
+                </li>
+              </ul>
+            </div>
+          </div>
+        </div>
+      </article>
+    </div>
+  );
+}

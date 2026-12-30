@@ -32,10 +32,11 @@ yarn-error.log*
 .env*
 !.env.example
 
-# data warga dan kredensial lokal (jangan pernah di-commit)
+# data warga, PDF cetak, dan kredensial lokal (jangan pernah di-commit)
 /data/
 kredensial.txt
 *.csv
+*.pdf
 
 # vercel
 .vercel

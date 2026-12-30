@@ -11,6 +11,7 @@ import {
   LogOut,
   MapPin,
   Plus,
+  Printer,
   Search,
   Trash2,
   Upload,
@@ -490,6 +491,13 @@ export default function AdminDashboard({
         </div>
 
         <div className="flex items-center gap-2">
+          <Link
+            href="/admin/cetak"
+            className="inline-flex items-center gap-1.5 rounded-lg border border-blue-300 bg-blue-50 px-3 py-1.5 text-xs font-medium text-blue-800 hover:bg-blue-100"
+          >
+            <Printer className="h-3.5 w-3.5" />
+            Cetak Peta PDF
+          </Link>
           <Link
             href="/"
             className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"

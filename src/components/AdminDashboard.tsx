@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useCallback, useMemo, useRef, useState, useTransition } from "react";
 import {
   ArrowUpDown,
+  Download,
   Edit3,
   Layers,
   LogOut,
@@ -402,6 +403,72 @@ export default function AdminDashboard({
     }
   }
 
+  function downloadFile(content: string, filename: string, mimeType: string) {
+    const blob = new Blob([content], { type: mimeType });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
+  }
+
+  function handleExportCsv() {
+    const sorted = [...rumahList].sort((a, b) => a.no_rumah - b.no_rumah);
+    const escapeCsv = (val: string | number) => {
+      const str = String(val);
+      return /[",\r\n]/.test(str) ? `"${str.replace(/"/g, '""')}"` : str;
+    };
+    const header = "no_rumah,no_rumah_3digit,nama,rt,lat,lng,updated_at";
+    const rows = sorted.map((r) =>
+      [
+        r.no_rumah,
+        formatNoRumah(r.no_rumah),
+        escapeCsv(r.nama),
+        `RT 00${r.rt}`,
+        r.lat,
+        r.lng,
+        escapeCsv(r.updated_at),
+      ].join(",")
+    );
+    const bom = "\uFEFF";
+    const dateStr = new Date().toISOString().slice(0, 10);
+    downloadFile(
+      bom + [header, ...rows].join("\r\n"),
+      `cadangan-rumah-trosari1-${dateStr}.csv`,
+      "text/csv;charset=utf-8;"
+    );
+  }
+
+  function handleExportGeoJSON() {
+    const sorted = [...rumahList].sort((a, b) => a.no_rumah - b.no_rumah);
+    const fc = {
+      type: "FeatureCollection",
+      features: sorted.map((r) => ({
+        type: "Feature",
+        properties: {
+          no_rumah: r.no_rumah,
+          no_rumah_3digit: formatNoRumah(r.no_rumah),
+          nama: r.nama,
+          rt: r.rt,
+          updated_at: r.updated_at,
+        },
+        geometry: {
+          type: "Point",
+          coordinates: [r.lng, r.lat],
+        },
+      })),
+    };
+    const dateStr = new Date().toISOString().slice(0, 10);
+    downloadFile(
+      JSON.stringify(fc, null, 2),
+      `cadangan-rumah-trosari1-${dateStr}.geojson`,
+      "application/geo+json;charset=utf-8;"
+    );
+  }
+
   const showRumahForm = pickMode === "rumah" || editingRumahId !== null;
   const showFasumForm = pickMode === "fasum" || editingFasumId !== null;
 
@@ -473,6 +540,7 @@ export default function AdminDashboard({
             editingFasumId={editingFasumId}
             editingLayer={editingLayer}
             rtEditScope={rtEditScope}
+            rtFilter={rtFilter}
             pickMode={pickMode}
             draftCoords={draftCoords}
             onPickLocation={(lat, lng) => setDraftCoords({ lat, lng })}
@@ -723,14 +791,32 @@ export default function AdminDashboard({
             ) : null}
 
             {activeTab === "rumah" ? (
-              <button
-                type="button"
-                onClick={startAddRumah}
-                className="inline-flex items-center gap-1.5 rounded-lg bg-blue-600 px-3 py-2 text-xs font-medium text-white hover:bg-blue-700"
-              >
-                <Plus className="h-4 w-4" />
-                Tambah Rumah
-              </button>
+              <>
+                <button
+                  type="button"
+                  onClick={handleExportCsv}
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50"
+                >
+                  <Download className="h-3.5 w-3.5" />
+                  Ekspor CSV
+                </button>
+                <button
+                  type="button"
+                  onClick={handleExportGeoJSON}
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50"
+                >
+                  <Download className="h-3.5 w-3.5" />
+                  Ekspor GeoJSON
+                </button>
+                <button
+                  type="button"
+                  onClick={startAddRumah}
+                  className="inline-flex items-center gap-1.5 rounded-lg bg-blue-600 px-3 py-2 text-xs font-medium text-white hover:bg-blue-700"
+                >
+                  <Plus className="h-4 w-4" />
+                  Tambah Rumah
+                </button>
+              </>
             ) : activeTab === "fasum" ? (
               <button
                 type="button"

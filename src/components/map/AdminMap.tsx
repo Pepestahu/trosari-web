@@ -14,6 +14,7 @@ import {
 import "leaflet/dist/leaflet.css";
 import "@geoman-io/leaflet-geoman-free";
 import "@geoman-io/leaflet-geoman-free/dist/leaflet-geoman.css";
+import { createFasumIcon } from "@/lib/mapIcons";
 import {
   type Fasum,
   type GeoJSONData,
@@ -22,6 +23,7 @@ import {
   RT_COLORS,
   formatNoRumah,
   getRtPolygonColor,
+  parseRtNumber,
 } from "@/types/peta";
 
 export type PickMode = "none" | "rumah" | "fasum";
@@ -36,6 +38,7 @@ interface AdminMapProps {
   editingFasumId: number | null;
   editingLayer: LapisanKode | null;
   rtEditScope: string; // "shared" atau nama RT spesifik mis. "RT 1"
+  rtFilter: number | "semua";
   pickMode: PickMode;
   draftCoords: { lat: number; lng: number } | null;
   onPickLocation: (lat: number, lng: number) => void;
@@ -275,32 +278,69 @@ function GeomanLayerEditor({
 
 function AdminMapController({
   batasLuar,
+  batasRt,
+  rtFilter,
   rumahList,
   fasumList,
   selectedRumahId,
   selectedFasumId,
 }: {
   batasLuar?: GeoJSONData;
+  batasRt?: GeoJSONData;
+  rtFilter: number | "semua";
   rumahList: RumahAdmin[];
   fasumList: Fasum[];
   selectedRumahId: number | null;
   selectedFasumId: number | null;
 }) {
   const map = useMap();
+  const prevRtFilterRef = useRef<number | "semua">(rtFilter);
   const fittedRef = useRef(false);
 
   useEffect(() => {
-    if (fittedRef.current || !batasLuar || !batasLuar.features?.length) return;
+    const rtChanged = prevRtFilterRef.current !== rtFilter;
+    prevRtFilterRef.current = rtFilter;
+
+    if (rtFilter !== "semua" && batasRt?.features?.length) {
+      const matching = batasRt.features.filter(
+        (f) => parseRtNumber(f.properties?.RT) === rtFilter
+      );
+      if (matching.length > 0) {
+        try {
+          const fc = { type: "FeatureCollection", features: matching };
+          const bounds = L.geoJSON(fc as unknown as GeoJSON.GeoJsonObject).getBounds();
+          if (bounds.isValid()) {
+            map.flyToBounds(bounds, {
+              padding: [36, 36],
+              maxZoom: 18,
+              duration: 0.7,
+            });
+            fittedRef.current = true;
+            return;
+          }
+        } catch {
+          // Abaikan jika geometri tidak valid
+        }
+      }
+    }
+
+    if ((fittedRef.current && !rtChanged) || !batasLuar || !batasLuar.features?.length) {
+      return;
+    }
     try {
       const bounds = L.geoJSON(batasLuar as unknown as GeoJSON.GeoJsonObject).getBounds();
       if (bounds.isValid()) {
-        map.fitBounds(bounds, { padding: [24, 24] });
+        if (rtChanged) {
+          map.flyToBounds(bounds, { padding: [24, 24], duration: 0.6 });
+        } else {
+          map.fitBounds(bounds, { padding: [24, 24] });
+        }
         fittedRef.current = true;
       }
     } catch {
       // Abaikan jika geometri tidak valid
     }
-  }, [batasLuar, map]);
+  }, [batasLuar, batasRt, rtFilter, map]);
 
   useEffect(() => {
     if (selectedRumahId === null) return;
@@ -347,21 +387,6 @@ function createRumahIcon(
   });
 }
 
-function createFasumIcon(isSelected: boolean, isEditing: boolean, dimmed: boolean) {
-  const ring = isEditing
-    ? "box-shadow: 0 0 0 3px #ef4444;"
-    : isSelected
-    ? "box-shadow: 0 0 0 3px #facc15;"
-    : "box-shadow: 0 2px 5px rgba(0,0,0,0.4);";
-  const opacity = dimmed ? "opacity:0.35;" : "";
-  return L.divIcon({
-    className: "",
-    html: `<div style="background:#dc2626;color:#fff;font-size:11px;font-weight:700;width:22px;height:22px;border-radius:6px;border:2px solid #fff;display:flex;align-items:center;justify-content:center;${ring}${opacity}">F</div>`,
-    iconSize: [22, 22],
-    iconAnchor: [11, 11],
-  });
-}
-
 function createDraftIcon() {
   return L.divIcon({
     className: "",
@@ -390,6 +415,7 @@ export default function AdminMap({
   editingFasumId,
   editingLayer,
   rtEditScope,
+  rtFilter,
   pickMode,
   draftCoords,
   onPickLocation,
@@ -455,6 +481,8 @@ export default function AdminMap({
 
         <AdminMapController
           batasLuar={lapisanMap.batas_luar}
+          batasRt={lapisanMap.batas_rt}
+          rtFilter={rtFilter}
           rumahList={rumahList}
           fasumList={fasumList}
           selectedRumahId={selectedRumahId}
@@ -488,30 +516,50 @@ export default function AdminMap({
         {editingLayer !== "batas_rt" && editingLayer !== "jalan" && lapisanMap.batas_rt && (
           <>
             <GeoJSON
-              key={`batas_rt-${isEditingAnyLayer}-${JSON.stringify(lapisanMap.batas_rt).length}`}
+              key={`batas_rt-${isEditingAnyLayer}-${rtFilter}-${JSON.stringify(lapisanMap.batas_rt).length}`}
               data={lapisanMap.batas_rt as unknown as GeoJSON.GeoJsonObject}
               interactive={!isEditingAnyLayer}
               pmIgnore={true}
               style={(feature) => {
                 const color = getRtPolygonColor(feature?.properties?.RT);
+                const featRt = parseRtNumber(feature?.properties?.RT);
+                const isMatch = rtFilter === "semua" || featRt === rtFilter;
+                if (!isMatch && !isEditingAnyLayer) {
+                  return {
+                    color: "#cbd5e1",
+                    weight: 1,
+                    opacity: 0.3,
+                    fillColor: "transparent",
+                    fillOpacity: 0,
+                  };
+                }
                 return {
                   color,
-                  weight: isEditingAnyLayer ? 1 : 2,
+                  weight: isEditingAnyLayer ? 1 : rtFilter === "semua" ? 2 : 3,
                   opacity: isEditingAnyLayer ? 0.25 : 1,
                   fillColor: color,
-                  fillOpacity: isEditingAnyLayer ? 0.02 : 0.14,
+                  fillOpacity: isEditingAnyLayer
+                    ? 0.02
+                    : rtFilter === "semua"
+                    ? 0.14
+                    : 0.22,
                 };
               }}
             />
             {!isEditingAnyLayer &&
-              rtLabels.map((item, idx) => (
-                <Marker
-                  key={`rt-label-${idx}`}
-                  position={[item.lat, item.lng]}
-                  icon={createRtLabelIcon(item.label)}
-                  interactive={false}
-                />
-              ))}
+              rtLabels
+                .filter(
+                  (item) =>
+                    rtFilter === "semua" || parseRtNumber(item.label) === rtFilter
+                )
+                .map((item, idx) => (
+                  <Marker
+                    key={`rt-label-${idx}`}
+                    position={[item.lat, item.lng]}
+                    icon={createRtLabelIcon(item.label)}
+                    interactive={false}
+                  />
+                ))}
           </>
         )}
 
@@ -555,11 +603,11 @@ export default function AdminMap({
               position={pos}
               interactive={!isEditingAnyLayer}
               draggable={isEditing}
-              icon={createFasumIcon(
-                f.id === selectedFasumId,
+              icon={createFasumIcon(f.jenis, {
+                isSelected: f.id === selectedFasumId,
                 isEditing,
-                isEditingAnyLayer
-              )}
+                dimmed: isEditingAnyLayer,
+              })}
               eventHandlers={{
                 click: () => onSelectFasum(f),
                 dragend: (e) => {

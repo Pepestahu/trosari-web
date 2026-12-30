@@ -69,3 +69,12 @@ export function getRtPolygonColor(rtValue: unknown): string {
   }
   return "#64748b";
 }
+
+export function parseRtNumber(rtValue: unknown): number | null {
+  if (typeof rtValue === "number" && Number.isInteger(rtValue)) return rtValue;
+  if (typeof rtValue === "string") {
+    const match = rtValue.match(/(\d+)/);
+    if (match) return Number.parseInt(match[1], 10);
+  }
+  return null;
+}

@@ -3,7 +3,7 @@
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useMemo, useState } from "react";
-import { Layers, MapPin, Search, SlidersHorizontal, X } from "lucide-react";
+import { ChevronLeft, ChevronRight, Layers, MapPin, Search, SlidersHorizontal, X } from "lucide-react";
 import type { LayerVisibility } from "@/components/map/PublicMap";
 import {
   type Fasum,
@@ -35,8 +35,10 @@ export default function PublicMapShell({
   lapisanMap,
 }: PublicMapShellProps) {
   const [rtFilter, setRtFilter] = useState<number | "semua">("semua");
+  const [fasumJenisFilter, setFasumJenisFilter] = useState<string>("semua");
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedRumahId, setSelectedRumahId] = useState<number | null>(null);
+  const [selectedFasumId, setSelectedFasumId] = useState<number | null>(null);
   const [panelOpen, setPanelOpen] = useState(false);
   const [layers, setLayers] = useState<LayerVisibility>({
     batas_luar: true,
@@ -50,6 +52,17 @@ export default function PublicMapShell({
     if (rtFilter === "semua") return rumahList;
     return rumahList.filter((r) => r.rt === rtFilter);
   }, [rumahList, rtFilter]);
+
+  const fasumJenisOptions = useMemo(() => {
+    return Array.from(new Set(fasumList.map((f) => f.jenis))).sort((a, b) =>
+      a.localeCompare(b, "id")
+    );
+  }, [fasumList]);
+
+  const filteredFasum = useMemo(() => {
+    if (fasumJenisFilter === "semua") return fasumList;
+    return fasumList.filter((f) => f.jenis === fasumJenisFilter);
+  }, [fasumList, fasumJenisFilter]);
 
   const rtCounts = useMemo(() => {
     const counts: Record<number, number> = { 1: 0, 2: 0, 3: 0, 4: 0 };
@@ -211,6 +224,107 @@ export default function PublicMapShell({
             </div>
           </section>
 
+          {/* Pilih & Filter Fasilitas Umum */}
+          <section className="space-y-2">
+            <h2 className="text-xs font-semibold uppercase tracking-wider text-slate-500">
+              Fasilitas Umum ({filteredFasum.length})
+            </h2>
+            <select
+              value={fasumJenisFilter}
+              onChange={(e) => {
+                const nextJenis = e.target.value;
+                setFasumJenisFilter(nextJenis);
+                if (nextJenis === "semua") {
+                  setSelectedFasumId(null);
+                } else {
+                  const first = fasumList.find((f) => f.jenis === nextJenis);
+                  if (first) {
+                    setSelectedRumahId(null);
+                    setSelectedFasumId(first.id);
+                    setLayers((prev) => ({ ...prev, fasum: true }));
+                  }
+                }
+              }}
+              className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs"
+            >
+              <option value="semua">Semua Jenis Fasum</option>
+              {fasumJenisOptions.map((jenis) => (
+                <option key={jenis} value={jenis} className="capitalize">
+                  {jenis}
+                </option>
+              ))}
+            </select>
+            <select
+              value={selectedFasumId ?? ""}
+              onChange={(e) => {
+                const val = e.target.value ? Number(e.target.value) : null;
+                setSelectedRumahId(null);
+                setSelectedFasumId(val);
+                if (val !== null) {
+                  setLayers((prev) => ({ ...prev, fasum: true }));
+                  setPanelOpen(false);
+                }
+              }}
+              className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs"
+            >
+              <option value="">-- Zoom ke lokasi fasum --</option>
+              {filteredFasum.map((f, idx) => (
+                <option key={f.id} value={f.id}>
+                  {f.jenis.toUpperCase()}
+                  {f.nama ? ` - ${f.nama}` : ` ${idx + 1}`}
+                </option>
+              ))}
+            </select>
+            {filteredFasum.length > 0 ? (
+              <div className="flex items-center justify-between gap-1.5 pt-0.5">
+                <button
+                  type="button"
+                  onClick={() => {
+                    const curIdx = filteredFasum.findIndex(
+                      (f) => f.id === selectedFasumId
+                    );
+                    const prevIdx =
+                      curIdx <= 0 ? filteredFasum.length - 1 : curIdx - 1;
+                    setSelectedRumahId(null);
+                    setSelectedFasumId(filteredFasum[prevIdx].id);
+                    setLayers((prev) => ({ ...prev, fasum: true }));
+                  }}
+                  className="inline-flex items-center gap-1 rounded-lg border border-slate-300 bg-white px-2 py-1 text-[11px] font-medium text-slate-700 hover:bg-slate-50"
+                >
+                  <ChevronLeft className="h-3.5 w-3.5" />
+                  Sebelumnya
+                </button>
+                <span className="text-[11px] font-medium text-slate-600">
+                  {selectedFasumId !== null
+                    ? `${Math.max(
+                        1,
+                        filteredFasum.findIndex((f) => f.id === selectedFasumId) + 1
+                      )} / ${filteredFasum.length}`
+                    : `0 / ${filteredFasum.length}`}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const curIdx = filteredFasum.findIndex(
+                      (f) => f.id === selectedFasumId
+                    );
+                    const nextIdx =
+                      curIdx === -1 || curIdx >= filteredFasum.length - 1
+                        ? 0
+                        : curIdx + 1;
+                    setSelectedRumahId(null);
+                    setSelectedFasumId(filteredFasum[nextIdx].id);
+                    setLayers((prev) => ({ ...prev, fasum: true }));
+                  }}
+                  className="inline-flex items-center gap-1 rounded-lg border border-slate-300 bg-white px-2 py-1 text-[11px] font-medium text-slate-700 hover:bg-slate-50"
+                >
+                  Berikutnya
+                  <ChevronRight className="h-3.5 w-3.5" />
+                </button>
+              </div>
+            ) : null}
+          </section>
+
           {/* Ringkasan per RT */}
           <section className="space-y-2">
             <h2 className="text-xs font-semibold uppercase tracking-wider text-slate-500">
@@ -269,11 +383,20 @@ export default function PublicMapShell({
         <main className="flex-1 relative h-full">
           <PublicMap
             rumahList={filteredRumah}
-            fasumList={fasumList}
+            fasumList={filteredFasum}
             lapisanMap={lapisanMap}
             layers={layers}
+            rtFilter={rtFilter}
             selectedRumahId={selectedRumahId}
-            onSelectRumah={(r) => setSelectedRumahId(r.id)}
+            selectedFasumId={selectedFasumId}
+            onSelectRumah={(r) => {
+              setSelectedFasumId(null);
+              setSelectedRumahId(r.id);
+            }}
+            onSelectFasum={(f) => {
+              setSelectedRumahId(null);
+              setSelectedFasumId(f.id);
+            }}
           />
         </main>
       </div>

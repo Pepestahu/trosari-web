@@ -1,13 +1,11 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { Lock, MapPin } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 
 export default function LoginPage() {
-  const router = useRouter();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -26,12 +24,16 @@ export default function LoginPage() {
       });
 
       if (signInError) {
-        setError("Email atau kata sandi salah.");
+        const msg = signInError.message.toLowerCase();
+        if (msg.includes("invalid login")) {
+          setError("Email atau kata sandi salah.");
+        } else {
+          setError(`Gagal masuk: ${signInError.message}`);
+        }
         return;
       }
 
-      router.push("/admin");
-      router.refresh();
+      window.location.assign("/admin");
     } catch {
       setError("Terjadi kesalahan saat masuk. Silakan coba lagi.");
     } finally {

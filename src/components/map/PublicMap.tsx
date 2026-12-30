@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo } from "react";
+import { useEffect, useMemo, useState } from "react";
 import L from "leaflet";
 import {
   GeoJSON,
@@ -9,14 +9,21 @@ import {
   Popup,
   TileLayer,
   useMap,
+  useMapEvents,
 } from "react-leaflet";
 import "leaflet/dist/leaflet.css";
-import { createFasumIcon } from "@/lib/mapIcons";
+import {
+  type LabelPlacement,
+  computeLabelPlacements,
+  createFasumIcon,
+  createRumahHouseIcon,
+} from "@/lib/mapIcons";
 import {
   type Fasum,
   type GeoJSONData,
   type LapisanKode,
   type RumahPublik,
+  type RumahStyle,
   type ZoomSensitivity,
   RT_COLORS,
   ZOOM_SENSITIVITY_CONFIG,
@@ -42,6 +49,8 @@ interface PublicMapProps {
   layers: LayerVisibility;
   basemap: BasemapMode;
   zoomSensitivity: ZoomSensitivity;
+  rumahStyle: RumahStyle;
+  antiOverlap: boolean;
   rtFilter: number | "semua";
   selectedRumahId: number | null;
   selectedFasumId: number | null;
@@ -61,6 +70,8 @@ function MapController({
   fasumList,
   selectedRumahId,
   selectedFasumId,
+  antiOverlap,
+  onPlacementsChange,
 }: {
   batasLuar?: GeoJSONData;
   batasRt?: GeoJSONData;
@@ -70,8 +81,34 @@ function MapController({
   fasumList: Fasum[];
   selectedRumahId: number | null;
   selectedFasumId: number | null;
+  antiOverlap: boolean;
+  onPlacementsChange: (p: Record<number, LabelPlacement>) => void;
 }) {
   const map = useMap();
+
+  useEffect(() => {
+    if (!antiOverlap) {
+      onPlacementsChange({});
+      return;
+    }
+    const timer = setTimeout(() => {
+      onPlacementsChange(computeLabelPlacements(map, rumahList));
+    }, 120);
+    return () => clearTimeout(timer);
+  }, [antiOverlap, rumahList, map, onPlacementsChange]);
+
+  useMapEvents({
+    zoomend() {
+      if (antiOverlap) {
+        onPlacementsChange(computeLabelPlacements(map, rumahList));
+      }
+    },
+    moveend() {
+      if (antiOverlap) {
+        onPlacementsChange(computeLabelPlacements(map, rumahList));
+      }
+    },
+  });
 
   useEffect(() => {
     const cfg = ZOOM_SENSITIVITY_CONFIG[zoomSensitivity];
@@ -163,12 +200,15 @@ export default function PublicMap({
   layers,
   basemap,
   zoomSensitivity,
+  rumahStyle,
+  antiOverlap,
   rtFilter,
   selectedRumahId,
   selectedFasumId,
   onSelectRumah,
   onSelectFasum,
 }: PublicMapProps) {
+  const [placements, setPlacements] = useState<Record<number, LabelPlacement>>({});
   const rtLabels = useMemo(() => {
     const batasRt = lapisanMap.batas_rt;
     if (!batasRt?.features) return [];
@@ -226,6 +266,8 @@ export default function PublicMap({
         fasumList={fasumList}
         selectedRumahId={selectedRumahId}
         selectedFasumId={selectedFasumId}
+        antiOverlap={antiOverlap}
+        onPlacementsChange={setPlacements}
       />
 
       {layers.batas_luar && lapisanMap.batas_luar && (
@@ -326,7 +368,14 @@ export default function PublicMap({
           <Marker
             key={`rumah-${r.id}`}
             position={[r.lat, r.lng]}
-            icon={createRumahIcon(r.no_rumah, r.rt, r.id === selectedRumahId)}
+            icon={
+              rumahStyle === "ikon"
+                ? createRumahHouseIcon(r.no_rumah, r.rt, {
+                    isSelected: r.id === selectedRumahId,
+                    placement: antiOverlap ? placements[r.id] ?? "right" : "right",
+                  })
+                : createRumahIcon(r.no_rumah, r.rt, r.id === selectedRumahId)
+            }
             eventHandlers={{
               click: () => onSelectRumah?.(r),
             }}

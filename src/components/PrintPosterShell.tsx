@@ -11,6 +11,7 @@ import {
   type GeoJSONData,
   type LapisanKode,
   type RumahAdmin,
+  type RumahStyle,
   type ZoomSensitivity,
   RT_COLORS,
   ZOOM_SENSITIVITY_CONFIG,
@@ -53,6 +54,8 @@ export default function PrintPosterShell({
   const [basemap, setBasemap] = useState<"satelit" | "osm">("satelit");
   const [zoomSensitivity, setZoomSensitivity] =
     useState<ZoomSensitivity>("sedang");
+  const [rumahStyle, setRumahStyle] = useState<RumahStyle>("ikon");
+  const [antiOverlap, setAntiOverlap] = useState(true);
   const [paperPreset, setPaperPreset] = useState<PaperPreset>("A3");
   const [customWidthMm, setCustomWidthMm] = useState("297");
   const [customHeightMm, setCustomHeightMm] = useState("420");
@@ -238,6 +241,46 @@ export default function PrintPosterShell({
             </div>
           </div>
 
+          <div className="flex items-center gap-2">
+            <span className="font-semibold text-slate-700">Gaya Nomor:</span>
+            <div className="inline-flex rounded-lg border border-slate-300 p-0.5 bg-slate-50">
+              <button
+                type="button"
+                onClick={() => setRumahStyle("ikon")}
+                className={`rounded-md px-2 py-1 text-xs font-medium ${
+                  rumahStyle === "ikon"
+                    ? "bg-slate-900 text-white"
+                    : "text-slate-700 hover:bg-slate-100"
+                }`}
+              >
+                Ikon + Nomor
+              </button>
+              <button
+                type="button"
+                onClick={() => setRumahStyle("pill")}
+                className={`rounded-md px-2 py-1 text-xs font-medium ${
+                  rumahStyle === "pill"
+                    ? "bg-slate-900 text-white"
+                    : "text-slate-700 hover:bg-slate-100"
+                }`}
+              >
+                Pil
+              </button>
+            </div>
+          </div>
+
+          {rumahStyle === "ikon" ? (
+            <label className="inline-flex items-center gap-1.5 cursor-pointer text-slate-700 font-medium">
+              <input
+                type="checkbox"
+                checked={antiOverlap}
+                onChange={(e) => setAntiOverlap(e.target.checked)}
+                className="h-3.5 w-3.5 accent-blue-600"
+              />
+              Anti Tumpang Tindih
+            </label>
+          ) : null}
+
           {paperPreset === "custom" ? (
             <div className="flex flex-wrap items-center gap-2">
               <label className="text-slate-600">
@@ -323,6 +366,8 @@ export default function PrintPosterShell({
             lapisanMap={lapisanMap}
             basemap={basemap}
             zoomSensitivity={zoomSensitivity}
+            rumahStyle={rumahStyle}
+            antiOverlap={antiOverlap}
           />
         </div>
 

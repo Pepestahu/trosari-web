@@ -80,6 +80,7 @@ export function parseRtNumber(rtValue: unknown): number | null {
 }
 
 export type ZoomSensitivity = "halus" | "sedang" | "cepat";
+export type RumahStyle = "pill" | "ikon";
 
 export const ZOOM_SENSITIVITY_CONFIG: Record<
   ZoomSensitivity,

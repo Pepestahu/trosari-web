@@ -1,4 +1,119 @@
 import L from "leaflet";
+import { RT_COLORS, formatNoRumah } from "@/types/peta";
+
+export type LabelPlacement = "right" | "left" | "top" | "bottom";
+
+export function createRumahHouseIcon(
+  noRumah: number,
+  rt: number,
+  options?: {
+    isSelected?: boolean;
+    isEditing?: boolean;
+    dimmed?: boolean;
+    placement?: LabelPlacement;
+  }
+) {
+  const color = RT_COLORS[rt] ?? "#334155";
+  const placement = options?.placement ?? "right";
+  const opacity = options?.dimmed ? "opacity:0.35;" : "";
+  const halo = options?.isEditing
+    ? "filter:drop-shadow(0 0 2px #ef4444) drop-shadow(0 0 2px #ef4444);"
+    : options?.isSelected
+    ? "filter:drop-shadow(0 0 3px #facc15) drop-shadow(0 0 2px #facc15);"
+    : "filter:drop-shadow(0 1px 1.5px rgba(0,0,0,0.6));";
+
+  const houseSvg = `<svg viewBox="0 0 20 20" width="14" height="14" style="display:block;flex-shrink:0;${halo}"><path d="M10 2L2 9h2.5v8.5h3.8v-5h3.4v5h3.8V9H18L10 2z" fill="${color}" stroke="#ffffff" stroke-width="1.2" stroke-linejoin="round"/></svg>`;
+
+  const textStyle = `color:${color};font-size:10.5px;font-weight:800;line-height:1;white-space:nowrap;text-shadow:-1.5px -1.5px 0 #fff,1.5px -1.5px 0 #fff,-1.5px 1.5px 0 #fff,1.5px 1.5px 0 #fff,0 -1.5px 0 #fff,0 1.5px 0 #fff,-1.5px 0 0 #fff,1.5px 0 0 #fff;`;
+  const labelSpan = `<span style="${textStyle}">${formatNoRumah(noRumah)}</span>`;
+
+  let posStyle = "left:15px;top:1px;";
+  if (placement === "left") posStyle = "right:15px;top:1px;";
+  else if (placement === "top") posStyle = "left:-6px;bottom:15px;";
+  else if (placement === "bottom") posStyle = "left:-6px;top:15px;";
+
+  return L.divIcon({
+    className: "",
+    html: `<div style="position:relative;width:14px;height:14px;${opacity}">${houseSvg}<div style="position:absolute;${posStyle}pointer-events:none;">${labelSpan}</div></div>`,
+    iconSize: [14, 14],
+    iconAnchor: [7, 7],
+  });
+}
+
+interface Box {
+  x1: number;
+  y1: number;
+  x2: number;
+  y2: number;
+}
+
+function boxesOverlap(a: Box, b: Box): boolean {
+  return !(a.x2 <= b.x1 || a.x1 >= b.x2 || a.y2 <= b.y1 || a.y1 >= b.y2);
+}
+
+export function computeLabelPlacements(
+  map: L.Map,
+  points: Array<{ id: number; lat: number; lng: number }>
+): Record<number, LabelPlacement> {
+  const placed: Box[] = [];
+  const result: Record<number, LabelPlacement> = {};
+  const labelW = 24;
+  const labelH = 12;
+
+  for (const pt of points) {
+    const p = map.latLngToContainerPoint([pt.lat, pt.lng]);
+    // Kotak ikon rumah (14x14 di sekitar titik)
+    placed.push({ x1: p.x - 7, y1: p.y - 7, x2: p.x + 7, y2: p.y + 7 });
+  }
+
+  for (const pt of points) {
+    const p = map.latLngToContainerPoint([pt.lat, pt.lng]);
+    const candidates: Array<{ dir: LabelPlacement; box: Box }> = [
+      {
+        dir: "right",
+        box: { x1: p.x + 8, y1: p.y - 6, x2: p.x + 8 + labelW, y2: p.y + 6 },
+      },
+      {
+        dir: "left",
+        box: { x1: p.x - 8 - labelW, y1: p.y - 6, x2: p.x - 8, y2: p.y + 6 },
+      },
+      {
+        dir: "top",
+        box: {
+          x1: p.x - labelW / 2,
+          y1: p.y - 8 - labelH,
+          x2: p.x + labelW / 2,
+          y2: p.y - 8,
+        },
+      },
+      {
+        dir: "bottom",
+        box: {
+          x1: p.x - labelW / 2,
+          y1: p.y + 8,
+          x2: p.x + labelW / 2,
+          y2: p.y + 8 + labelH,
+        },
+      },
+    ];
+
+    let chosen: LabelPlacement = "right";
+    let chosenBox = candidates[0].box;
+
+    for (const c of candidates) {
+      if (!placed.some((existing) => boxesOverlap(c.box, existing))) {
+        chosen = c.dir;
+        chosenBox = c.box;
+        break;
+      }
+    }
+
+    placed.push(chosenBox);
+    result[pt.id] = chosen;
+  }
+
+  return result;
+}
 
 interface FasumVisual {
   bg: string;

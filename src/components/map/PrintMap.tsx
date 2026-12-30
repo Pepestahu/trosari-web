@@ -1,15 +1,21 @@
 "use client";
 
-import { useEffect, useMemo } from "react";
+import { useEffect, useMemo, useState } from "react";
 import L from "leaflet";
-import { GeoJSON, MapContainer, Marker, TileLayer, useMap } from "react-leaflet";
+import { GeoJSON, MapContainer, Marker, TileLayer, useMap, useMapEvents } from "react-leaflet";
 import "leaflet/dist/leaflet.css";
-import { createFasumIcon } from "@/lib/mapIcons";
+import {
+  type LabelPlacement,
+  computeLabelPlacements,
+  createFasumIcon,
+  createRumahHouseIcon,
+} from "@/lib/mapIcons";
 import {
   type Fasum,
   type GeoJSONData,
   type LapisanKode,
   type RumahAdmin,
+  type RumahStyle,
   type ZoomSensitivity,
   RT_COLORS,
   ZOOM_SENSITIVITY_CONFIG,
@@ -23,16 +29,24 @@ interface PrintMapProps {
   lapisanMap: Partial<Record<LapisanKode, GeoJSONData>>;
   basemap: "satelit" | "osm";
   zoomSensitivity: ZoomSensitivity;
+  rumahStyle: RumahStyle;
+  antiOverlap: boolean;
 }
 
 const DEFAULT_CENTER: [number, number] = [-8.1285, 110.6745];
 
-function FitToBounds({
+function PrintMapController({
   batasLuar,
   zoomSensitivity,
+  rumahList,
+  antiOverlap,
+  onPlacementsChange,
 }: {
   batasLuar?: GeoJSONData;
   zoomSensitivity: ZoomSensitivity;
+  rumahList: RumahAdmin[];
+  antiOverlap: boolean;
+  onPlacementsChange: (p: Record<number, LabelPlacement>) => void;
 }) {
   const map = useMap();
 
@@ -59,10 +73,34 @@ function FitToBounds({
     }
   }, [batasLuar, map]);
 
+  useEffect(() => {
+    if (!antiOverlap) {
+      onPlacementsChange({});
+      return;
+    }
+    const timer = setTimeout(() => {
+      onPlacementsChange(computeLabelPlacements(map, rumahList));
+    }, 120);
+    return () => clearTimeout(timer);
+  }, [antiOverlap, rumahList, map, onPlacementsChange]);
+
+  useMapEvents({
+    zoomend() {
+      if (antiOverlap) {
+        onPlacementsChange(computeLabelPlacements(map, rumahList));
+      }
+    },
+    moveend() {
+      if (antiOverlap) {
+        onPlacementsChange(computeLabelPlacements(map, rumahList));
+      }
+    },
+  });
+
   return null;
 }
 
-function createPrintRumahIcon(noRumah: number, rt: number) {
+function createPrintRumahPillIcon(noRumah: number, rt: number) {
   const color = RT_COLORS[rt] ?? "#334155";
   return L.divIcon({
     className: "",
@@ -78,8 +116,11 @@ export default function PrintMap({
   lapisanMap,
   basemap,
   zoomSensitivity,
+  rumahStyle,
+  antiOverlap,
 }: PrintMapProps) {
   const keyPrefix = useMemo(() => basemap, [basemap]);
+  const [placements, setPlacements] = useState<Record<number, LabelPlacement>>({});
 
   return (
     <div className="relative h-full w-full">
@@ -113,9 +154,12 @@ export default function PrintMap({
           />
         )}
 
-        <FitToBounds
+        <PrintMapController
           batasLuar={lapisanMap.batas_luar}
           zoomSensitivity={zoomSensitivity}
+          rumahList={rumahList}
+          antiOverlap={antiOverlap}
+          onPlacementsChange={setPlacements}
         />
 
         {lapisanMap.batas_luar && (
@@ -169,7 +213,13 @@ export default function PrintMap({
           <Marker
             key={`print-rumah-${r.id}`}
             position={[r.lat, r.lng]}
-            icon={createPrintRumahIcon(r.no_rumah, r.rt)}
+            icon={
+              rumahStyle === "ikon"
+                ? createRumahHouseIcon(r.no_rumah, r.rt, {
+                    placement: antiOverlap ? placements[r.id] ?? "right" : "right",
+                  })
+                : createPrintRumahPillIcon(r.no_rumah, r.rt)
+            }
             interactive={false}
           />
         ))}

@@ -10,6 +10,7 @@ import {
   type GeoJSONData,
   type LapisanKode,
   type RumahPublik,
+  type RumahStyle,
   type ZoomSensitivity,
   RT_BG_CLASSES,
   ZOOM_SENSITIVITY_CONFIG,
@@ -44,6 +45,8 @@ export default function PublicMapShell({
   const [basemap, setBasemap] = useState<BasemapMode>("satelit");
   const [zoomSensitivity, setZoomSensitivity] =
     useState<ZoomSensitivity>("sedang");
+  const [rumahStyle, setRumahStyle] = useState<RumahStyle>("ikon");
+  const [antiOverlap, setAntiOverlap] = useState(true);
   const [panelOpen, setPanelOpen] = useState(false);
   const [layers, setLayers] = useState<LayerVisibility>({
     batas_luar: true,
@@ -405,6 +408,50 @@ export default function PublicMapShell({
             </div>
           </section>
 
+          {/* Gaya Nomor Rumah */}
+          <section className="space-y-2">
+            <h2 className="text-xs font-semibold uppercase tracking-wider text-slate-500">
+              Gaya Penanda Rumah
+            </h2>
+            <div className="grid grid-cols-2 gap-1.5">
+              <button
+                type="button"
+                onClick={() => setRumahStyle("ikon")}
+                className={`rounded-lg px-2.5 py-1.5 text-xs font-medium border ${
+                  rumahStyle === "ikon"
+                    ? "bg-slate-900 text-white border-slate-900"
+                    : "bg-white text-slate-700 border-slate-300 hover:bg-slate-50"
+                }`}
+              >
+                Ikon + Nomor
+              </button>
+              <button
+                type="button"
+                onClick={() => setRumahStyle("pill")}
+                className={`rounded-lg px-2.5 py-1.5 text-xs font-medium border ${
+                  rumahStyle === "pill"
+                    ? "bg-slate-900 text-white border-slate-900"
+                    : "bg-white text-slate-700 border-slate-300 hover:bg-slate-50"
+                }`}
+              >
+                Pil Nomor
+              </button>
+            </div>
+            {rumahStyle === "ikon" ? (
+              <label className="flex items-center justify-between rounded-lg border border-slate-200 px-3 py-2 cursor-pointer hover:bg-slate-50">
+                <span className="text-xs font-medium text-slate-700">
+                  Anti Tumpang Tindih
+                </span>
+                <input
+                  type="checkbox"
+                  checked={antiOverlap}
+                  onChange={(e) => setAntiOverlap(e.target.checked)}
+                  className="h-4 w-4 accent-blue-600"
+                />
+              </label>
+            ) : null}
+          </section>
+
           {/* Toggle Layer */}
           <section className="space-y-2">
             <h2 className="text-xs font-semibold uppercase tracking-wider text-slate-500 flex items-center gap-1.5">
@@ -471,6 +518,8 @@ export default function PublicMapShell({
             layers={layers}
             basemap={basemap}
             zoomSensitivity={zoomSensitivity}
+            rumahStyle={rumahStyle}
+            antiOverlap={antiOverlap}
             rtFilter={rtFilter}
             selectedRumahId={selectedRumahId}
             selectedFasumId={selectedFasumId}

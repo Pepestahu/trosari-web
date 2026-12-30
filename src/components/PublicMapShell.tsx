@@ -4,7 +4,7 @@ import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import { ChevronLeft, ChevronRight, Layers, MapPin, Search, SlidersHorizontal, X } from "lucide-react";
-import type { LayerVisibility } from "@/components/map/PublicMap";
+import type { BasemapMode, LayerVisibility } from "@/components/map/PublicMap";
 import {
   type Fasum,
   type GeoJSONData,
@@ -39,6 +39,7 @@ export default function PublicMapShell({
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedRumahId, setSelectedRumahId] = useState<number | null>(null);
   const [selectedFasumId, setSelectedFasumId] = useState<number | null>(null);
+  const [basemap, setBasemap] = useState<BasemapMode>("osm");
   const [panelOpen, setPanelOpen] = useState(false);
   const [layers, setLayers] = useState<LayerVisibility>({
     batas_luar: true,
@@ -346,6 +347,37 @@ export default function PublicMapShell({
             </div>
           </section>
 
+          {/* Pilihan Basemap */}
+          <section className="space-y-2">
+            <h2 className="text-xs font-semibold uppercase tracking-wider text-slate-500">
+              Tampilan Peta Dasar
+            </h2>
+            <div className="grid grid-cols-2 gap-1.5">
+              <button
+                type="button"
+                onClick={() => setBasemap("osm")}
+                className={`rounded-lg px-2.5 py-1.5 text-xs font-medium border ${
+                  basemap === "osm"
+                    ? "bg-slate-900 text-white border-slate-900"
+                    : "bg-white text-slate-700 border-slate-300 hover:bg-slate-50"
+                }`}
+              >
+                Peta Jalan (OSM)
+              </button>
+              <button
+                type="button"
+                onClick={() => setBasemap("satelit")}
+                className={`rounded-lg px-2.5 py-1.5 text-xs font-medium border ${
+                  basemap === "satelit"
+                    ? "bg-slate-900 text-white border-slate-900"
+                    : "bg-white text-slate-700 border-slate-300 hover:bg-slate-50"
+                }`}
+              >
+                Citra Satelit
+              </button>
+            </div>
+          </section>
+
           {/* Toggle Layer */}
           <section className="space-y-2">
             <h2 className="text-xs font-semibold uppercase tracking-wider text-slate-500 flex items-center gap-1.5">
@@ -386,6 +418,7 @@ export default function PublicMapShell({
             fasumList={filteredFasum}
             lapisanMap={lapisanMap}
             layers={layers}
+            basemap={basemap}
             rtFilter={rtFilter}
             selectedRumahId={selectedRumahId}
             selectedFasumId={selectedFasumId}

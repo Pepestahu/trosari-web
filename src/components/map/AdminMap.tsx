@@ -27,11 +27,13 @@ import {
 } from "@/types/peta";
 
 export type PickMode = "none" | "rumah" | "fasum";
+export type AdminBasemapMode = "osm" | "satelit";
 
 interface AdminMapProps {
   rumahList: RumahAdmin[];
   fasumList: Fasum[];
   lapisanMap: Partial<Record<LapisanKode, GeoJSONData>>;
+  basemap: AdminBasemapMode;
   selectedRumahId: number | null;
   selectedFasumId: number | null;
   editingRumahId: number | null;
@@ -409,6 +411,7 @@ export default function AdminMap({
   rumahList,
   fasumList,
   lapisanMap,
+  basemap,
   selectedRumahId,
   selectedFasumId,
   editingRumahId,
@@ -471,11 +474,21 @@ export default function AdminMap({
         className="h-full w-full z-0"
         scrollWheelZoom={true}
       >
-        <TileLayer
-          attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
-          url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
-          maxZoom={19}
-        />
+        {basemap === "satelit" ? (
+          <TileLayer
+            key="satelit"
+            attribution="Tiles &copy; Esri &mdash; Source: Esri, Maxar, Earthstar Geographics, and the GIS User Community"
+            url="https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}"
+            maxZoom={19}
+          />
+        ) : (
+          <TileLayer
+            key="osm"
+            attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
+            url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
+            maxZoom={19}
+          />
+        )}
 
         <MapEvents pickMode={pickMode} onPickLocation={onPickLocation} />
 

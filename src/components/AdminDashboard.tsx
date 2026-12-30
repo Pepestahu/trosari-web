@@ -26,7 +26,7 @@ import {
   updateLapisanAction,
   updateRumahAction,
 } from "@/app/admin/actions";
-import type { PickMode } from "@/components/map/AdminMap";
+import type { AdminBasemapMode, PickMode } from "@/components/map/AdminMap";
 import {
   type Fasum,
   type GeoJSONData,
@@ -74,6 +74,7 @@ export default function AdminDashboard({
 
   const [selectedRumahId, setSelectedRumahId] = useState<number | null>(null);
   const [selectedFasumId, setSelectedFasumId] = useState<number | null>(null);
+  const [basemap, setBasemap] = useState<AdminBasemapMode>("osm");
 
   // Mode tambah/edit
   const [pickMode, setPickMode] = useState<PickMode>("none");
@@ -530,10 +531,35 @@ export default function AdminDashboard({
       {/* Peta + Legenda (kanan di desktop, bawah di HP) */}
       <section className="flex flex-col lg:flex-row border-b border-slate-200 bg-white">
         <div className="h-[52vh] lg:h-[58vh] flex-1 relative">
+          <div className="absolute top-3 right-3 z-1000 inline-flex rounded-lg bg-white/95 border border-slate-300 shadow-sm p-0.5">
+            <button
+              type="button"
+              onClick={() => setBasemap("osm")}
+              className={`rounded-md px-2.5 py-1 text-[11px] font-medium ${
+                basemap === "osm"
+                  ? "bg-slate-900 text-white"
+                  : "text-slate-700 hover:bg-slate-100"
+              }`}
+            >
+              Peta OSM
+            </button>
+            <button
+              type="button"
+              onClick={() => setBasemap("satelit")}
+              className={`rounded-md px-2.5 py-1 text-[11px] font-medium ${
+                basemap === "satelit"
+                  ? "bg-slate-900 text-white"
+                  : "text-slate-700 hover:bg-slate-100"
+              }`}
+            >
+              Satelit
+            </button>
+          </div>
           <AdminMap
             rumahList={filteredRumah}
             fasumList={fasumList}
             lapisanMap={lapisanMap}
+            basemap={basemap}
             selectedRumahId={selectedRumahId}
             selectedFasumId={selectedFasumId}
             editingRumahId={editingRumahId}

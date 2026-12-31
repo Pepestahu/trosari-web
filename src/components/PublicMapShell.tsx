@@ -3,8 +3,9 @@
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { ChevronLeft, ChevronRight, Layers, MapPin, Search, SlidersHorizontal, X } from "lucide-react";
-import { drawPlatToCanvas, loadPlatAssets } from "@/lib/platRenderer";
+import { ChevronLeft, ChevronRight, Download, Layers, MapPin, Search, SlidersHorizontal, X } from "lucide-react";
+import { jsPDF } from "jspdf";
+import { drawPlatToCanvas, gambarPlat, loadPlatAssets } from "@/lib/platRenderer";
 import type { BasemapMode, LayerVisibility } from "@/components/map/PublicMap";
 import {
   type Fasum,
@@ -44,6 +45,7 @@ export default function PublicMapShell({
   const [selectedRumahId, setSelectedRumahId] = useState<number | null>(null);
   const [selectedFasumId, setSelectedFasumId] = useState<number | null>(null);
   const [platBg, setPlatBg] = useState<HTMLImageElement | null>(null);
+  const [downloadingPlat, setDownloadingPlat] = useState(false);
   const platCanvasRef = useRef<HTMLCanvasElement | null>(null);
 
   const selectedRumah = useMemo(
@@ -75,6 +77,46 @@ export default function PublicMapShell({
       "003",
     ]);
   }, [selectedRumah, platBg]);
+
+  function handleDownloadPlatA4() {
+    if (!selectedRumah || !platBg) return;
+    setDownloadingPlat(true);
+    try {
+      const noStr = formatNoRumah(selectedRumah.no_rumah);
+      const cv = gambarPlat(platBg, [
+        String(selectedRumah.no_rumah),
+        selectedRumah.nama || `Rumah ${noStr}`,
+        String(selectedRumah.rt),
+        "003",
+      ]);
+      const dataUrl = cv.toDataURL("image/png");
+
+      // A4 Portrait (210 x 297 mm), ukuran plat fix 20 x 9 cm (200 x 90 mm)
+      const pdf = new jsPDF({
+        orientation: "portrait",
+        unit: "mm",
+        format: "a4",
+      });
+      const plateW = 200;
+      const plateH = 90;
+      const x = (210 - plateW) / 2; // 5 mm
+      const y = 20;
+
+      pdf.addImage(dataUrl, "PNG", x, y, plateW, plateH, undefined, "FAST");
+      pdf.setFontSize(9);
+      pdf.setTextColor(100, 116, 139);
+      pdf.text(
+        `Plakat Rumah No. ${noStr} - Ukuran cetak: 20 x 9 cm (cetak skala 100% / Actual Size pada kertas A4)`,
+        105,
+        y + plateH + 8,
+        { align: "center" }
+      );
+
+      pdf.save(`plakat-rumah-${noStr}-trosari1-A4.pdf`);
+    } finally {
+      setDownloadingPlat(false);
+    }
+  }
   const [basemap, setBasemap] = useState<BasemapMode>("satelit");
   const [zoomSensitivity, setZoomSensitivity] =
     useState<ZoomSensitivity>("sedang");
@@ -604,6 +646,17 @@ export default function PublicMapShell({
                   </div>
                 )}
               </div>
+              <button
+                type="button"
+                onClick={handleDownloadPlatA4}
+                disabled={!platBg || downloadingPlat}
+                className="w-full inline-flex items-center justify-center gap-1.5 rounded-lg bg-emerald-700 px-3 py-2 text-xs font-semibold text-white hover:bg-emerald-800 disabled:opacity-50"
+              >
+                <Download className="h-3.5 w-3.5" />
+                {downloadingPlat
+                  ? "Menyiapkan PDF..."
+                  : "Unduh Plakat PDF (A4, 20 × 9 cm)"}
+              </button>
             </div>
           ) : null}
         </main>

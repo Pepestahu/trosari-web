@@ -1,23 +1,21 @@
 import Link from "next/link";
-import { redirect } from "next/navigation";
+import {
+  FileSpreadsheet,
+  Hash,
+  LogOut,
+  Map,
+  MapPin,
+  Printer,
+} from "lucide-react";
 import { signOutAction } from "@/app/admin/actions";
-import AdminDashboard from "@/components/AdminDashboard";
-import { createClient } from "@/lib/supabase/server";
-import type { Fasum, GeoJSONData, LapisanKode, RumahAdmin } from "@/types/peta";
+import { getAdminContext } from "@/lib/adminAuth";
+import { RT_BG_CLASSES } from "@/types/peta";
 
 export const dynamic = "force-dynamic";
 
-export default async function AdminPage() {
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+export default async function AdminHomePage() {
+  const { supabase, user, isAdmin } = await getAdminContext();
 
-  if (!user) {
-    redirect("/login");
-  }
-
-  const { data: isAdmin } = await supabase.rpc("is_admin");
   if (!isAdmin) {
     return (
       <main className="min-h-dvh flex items-center justify-center bg-slate-100 p-4">
@@ -48,32 +46,154 @@ export default async function AdminPage() {
     );
   }
 
-  const [rumahRes, fasumRes, lapisanRes] = await Promise.all([
-    supabase
-      .from("rumah")
-      .select("id, no_rumah, nama, rt, lat, lng, updated_at")
-      .order("no_rumah", { ascending: true }),
-    supabase
-      .from("fasum")
-      .select("id, jenis, nama, lat, lng")
-      .order("id", { ascending: true }),
-    supabase.from("lapisan").select("kode, geojson"),
+  const [rumahRes, fasumRes] = await Promise.all([
+    supabase.from("rumah").select("rt"),
+    supabase.from("fasum").select("id", { count: "exact", head: true }),
   ]);
 
-  const initialRumah = (rumahRes.data ?? []) as RumahAdmin[];
-  const initialFasum = (fasumRes.data ?? []) as Fasum[];
-  const initialLapisan: Partial<Record<LapisanKode, GeoJSONData>> = {};
-
-  for (const row of lapisanRes.data ?? []) {
-    initialLapisan[row.kode as LapisanKode] = row.geojson as GeoJSONData;
+  const rtCounts: Record<number, number> = { 1: 0, 2: 0, 3: 0, 4: 0 };
+  for (const row of rumahRes.data ?? []) {
+    const rt = row.rt as number;
+    rtCounts[rt] = (rtCounts[rt] ?? 0) + 1;
   }
+  const totalRumah = rumahRes.data?.length ?? 0;
+  const totalFasum = fasumRes.count ?? 0;
+
+  const menuCards = [
+    {
+      href: "/admin/peta",
+      title: "Edit & Ubah Peta Trosari 1",
+      desc: "Tambah atau geser titik rumah & fasum langsung di peta, serta rapikan jaringan jalan dan batas wilayah RT.",
+      icon: Map,
+      accent: "bg-blue-600 text-white",
+      border: "hover:border-blue-400",
+    },
+    {
+      href: "/admin/data",
+      title: "Cek Data Penomoran Rumah",
+      desc: "Lihat tabel lengkap nomor rumah & pemilik, cari/filter per RT, ubah data, ekspor CSV/GeoJSON, atau tambah titik baru via peta.",
+      icon: FileSpreadsheet,
+      accent: "bg-slate-900 text-white",
+      border: "hover:border-slate-400",
+    },
+    {
+      href: "/admin/cetak",
+      title: "Cetak Peta / Banner PDF",
+      desc: "Susun dan unduh poster peta Padukuhan Trosari 1 lengkap dengan tabel daftar pemilik rumah dan legenda (A3/A4/Custom).",
+      icon: Printer,
+      accent: "bg-amber-600 text-white",
+      border: "hover:border-amber-400",
+    },
+    {
+      href: "/admin/cetak-nomor",
+      title: "Cetak Plat Penomoran Rumah",
+      desc: "Buat dan unduh PDF plat nomor rumah hijau-emas (20×9 cm rasio terkunci) disusun ke kertas A3+/A3/A4/Custom.",
+      icon: Hash,
+      accent: "bg-emerald-700 text-white",
+      border: "hover:border-emerald-400",
+    },
+  ];
 
   return (
-    <AdminDashboard
-      initialRumah={initialRumah}
-      initialFasum={initialFasum}
-      initialLapisan={initialLapisan}
-      userEmail={user.email ?? "Admin"}
-    />
+    <div className="min-h-dvh bg-slate-100 flex flex-col">
+      <header className="bg-white border-b border-slate-200 px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3">
+        <div className="flex items-center gap-2.5">
+          <div className="h-9 w-9 rounded-xl bg-slate-900 text-white flex items-center justify-center">
+            <MapPin className="h-4 w-4" />
+          </div>
+          <div>
+            <h1 className="text-sm sm:text-base font-bold text-slate-900">
+              Dashboard Admin Trosari 1
+            </h1>
+            <p className="text-xs text-slate-500">{user.email}</p>
+          </div>
+        </div>
+
+        <div className="flex items-center gap-2">
+          <Link
+            href="/"
+            className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
+          >
+            Lihat Peta Publik
+          </Link>
+          <form action={signOutAction}>
+            <button
+              type="submit"
+              className="inline-flex items-center gap-1.5 rounded-lg bg-red-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-red-700"
+            >
+              <LogOut className="h-3.5 w-3.5" />
+              Keluar
+            </button>
+          </form>
+        </div>
+      </header>
+
+      <main className="max-w-5xl w-full mx-auto p-4 sm:p-6 space-y-6">
+        {/* Ringkasan Statistik */}
+        <section className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
+          <div className="rounded-xl bg-white border border-slate-200 p-3.5 shadow-sm">
+            <p className="text-xs text-slate-500">Total Rumah</p>
+            <p className="text-2xl font-bold text-slate-900 mt-0.5">
+              {totalRumah}
+            </p>
+          </div>
+          {[1, 2, 3, 4].map((rt) => (
+            <div
+              key={rt}
+              className="rounded-xl bg-white border border-slate-200 p-3.5 shadow-sm"
+            >
+              <div className="flex items-center gap-1.5">
+                <span
+                  className={`h-2.5 w-2.5 rounded-full ${RT_BG_CLASSES[rt]}`}
+                />
+                <p className="text-xs text-slate-500">RT 00{rt}</p>
+              </div>
+              <p className="text-2xl font-bold text-slate-900 mt-0.5">
+                {rtCounts[rt]}
+              </p>
+            </div>
+          ))}
+          <div className="rounded-xl bg-white border border-slate-200 p-3.5 shadow-sm">
+            <p className="text-xs text-slate-500">Fasilitas Umum</p>
+            <p className="text-2xl font-bold text-slate-900 mt-0.5">
+              {totalFasum}
+            </p>
+          </div>
+        </section>
+
+        {/* 4 Menu Utama */}
+        <section className="space-y-3">
+          <h2 className="text-xs font-semibold uppercase tracking-wider text-slate-500">
+            Menu Pengelolaan
+          </h2>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            {menuCards.map((card) => {
+              const Icon = card.icon;
+              return (
+                <Link
+                  key={card.href}
+                  href={card.href}
+                  className={`group rounded-2xl bg-white border border-slate-200 p-5 shadow-sm transition hover:shadow-md ${card.border} flex items-start gap-4`}
+                >
+                  <div
+                    className={`h-11 w-11 rounded-xl flex items-center justify-center shrink-0 ${card.accent}`}
+                  >
+                    <Icon className="h-5 w-5" />
+                  </div>
+                  <div className="space-y-1">
+                    <h3 className="text-sm sm:text-base font-bold text-slate-900 group-hover:text-blue-700">
+                      {card.title}
+                    </h3>
+                    <p className="text-xs text-slate-600 leading-relaxed">
+                      {card.desc}
+                    </p>
+                  </div>
+                </Link>
+              );
+            })}
+          </div>
+        </section>
+      </main>
+    </div>
   );
 }

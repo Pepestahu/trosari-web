@@ -4,6 +4,7 @@ import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useCallback, useMemo, useRef, useState, useTransition } from "react";
 import {
+  ArrowLeft,
   ArrowUpDown,
   Download,
   Edit3,
@@ -11,7 +12,6 @@ import {
   LogOut,
   MapPin,
   Plus,
-  Printer,
   Search,
   Trash2,
   Upload,
@@ -53,6 +53,8 @@ interface AdminDashboardProps {
   initialFasum: Fasum[];
   initialLapisan: Partial<Record<LapisanKode, GeoJSONData>>;
   userEmail: string;
+  initialAddRumah?: boolean;
+  initialSelectedRumahId?: number | null;
 }
 
 type AdminTab = "rumah" | "fasum" | "jalan" | "batas";
@@ -63,6 +65,8 @@ export default function AdminDashboard({
   initialFasum,
   initialLapisan,
   userEmail,
+  initialAddRumah = false,
+  initialSelectedRumahId = null,
 }: AdminDashboardProps) {
   const [rumahList, setRumahList] = useState<RumahAdmin[]>(initialRumah);
   const [fasumList, setFasumList] = useState<Fasum[]>(initialFasum);
@@ -75,14 +79,18 @@ export default function AdminDashboard({
   const [sortField, setSortField] = useState<SortField>("no_rumah");
   const [sortAsc, setSortAsc] = useState(true);
 
-  const [selectedRumahId, setSelectedRumahId] = useState<number | null>(null);
+  const [selectedRumahId, setSelectedRumahId] = useState<number | null>(
+    initialSelectedRumahId
+  );
   const [selectedFasumId, setSelectedFasumId] = useState<number | null>(null);
   const [basemap, setBasemap] = useState<AdminBasemapMode>("satelit");
   const [zoomSensitivity, setZoomSensitivity] =
     useState<ZoomSensitivity>("sedang");
 
   // Mode tambah/edit
-  const [pickMode, setPickMode] = useState<PickMode>("none");
+  const [pickMode, setPickMode] = useState<PickMode>(
+    initialAddRumah ? "rumah" : "none"
+  );
   const [editingRumahId, setEditingRumahId] = useState<number | null>(null);
   const [editingFasumId, setEditingFasumId] = useState<number | null>(null);
   const [draftCoords, setDraftCoords] = useState<{ lat: number; lng: number } | null>(
@@ -90,7 +98,13 @@ export default function AdminDashboard({
   );
 
   // Form rumah
-  const [formNoRumah, setFormNoRumah] = useState("");
+  const [formNoRumah, setFormNoRumah] = useState(() =>
+    initialAddRumah && initialRumah.length > 0
+      ? String(Math.max(...initialRumah.map((r) => r.no_rumah)) + 1)
+      : initialAddRumah
+      ? "1"
+      : ""
+  );
   const [formNama, setFormNama] = useState("");
   const [formRt, setFormRt] = useState("1");
 
@@ -111,7 +125,12 @@ export default function AdminDashboard({
   const [rtEditScope, setRtEditScope] = useState<string>("shared");
   const layerExporterRef = useRef<(() => GeoJSONData | null) | null>(null);
   const [feedback, setFeedback] = useState<{ ok: boolean; text: string } | null>(
-    null
+    initialAddRumah
+      ? {
+          ok: true,
+          text: "Klik lokasi rumah baru pada peta, lalu isi form di bawah.",
+        }
+      : null
   );
   const [isPending, startTransition] = useTransition();
 
@@ -496,18 +515,11 @@ export default function AdminDashboard({
 
         <div className="flex flex-wrap items-center gap-2">
           <Link
-            href="/admin/cetak-nomor"
-            className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-300 bg-emerald-50 px-3 py-1.5 text-xs font-medium text-emerald-800 hover:bg-emerald-100"
+            href="/admin"
+            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
           >
-            <Printer className="h-3.5 w-3.5" />
-            Cetak Plat Nomor
-          </Link>
-          <Link
-            href="/admin/cetak"
-            className="inline-flex items-center gap-1.5 rounded-lg border border-blue-300 bg-blue-50 px-3 py-1.5 text-xs font-medium text-blue-800 hover:bg-blue-100"
-          >
-            <Printer className="h-3.5 w-3.5" />
-            Cetak Peta PDF
+            <ArrowLeft className="h-3.5 w-3.5" />
+            Dashboard
           </Link>
           <Link
             href="/"

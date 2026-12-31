@@ -107,6 +107,8 @@ export async function createRumahAction(input: {
 
     revalidatePath("/");
     revalidatePath("/admin");
+    revalidatePath("/admin/peta");
+    revalidatePath("/admin/data");
     return {
       ok: true,
       message: `Rumah No. ${formatNoRumah(input.no_rumah)} berhasil ditambahkan.`,
@@ -163,6 +165,8 @@ export async function updateRumahAction(input: {
 
     revalidatePath("/");
     revalidatePath("/admin");
+    revalidatePath("/admin/peta");
+    revalidatePath("/admin/data");
     return {
       ok: true,
       message: `Rumah No. ${formatNoRumah(input.no_rumah)} berhasil diperbarui.`,
@@ -191,6 +195,8 @@ export async function deleteRumahAction(id: number): Promise<ActionResult> {
 
     revalidatePath("/");
     revalidatePath("/admin");
+    revalidatePath("/admin/peta");
+    revalidatePath("/admin/data");
     return { ok: true, message: "Data rumah berhasil dihapus." };
   } catch (err) {
     return {
@@ -231,6 +237,8 @@ export async function createFasumAction(input: {
 
     revalidatePath("/");
     revalidatePath("/admin");
+    revalidatePath("/admin/peta");
+    revalidatePath("/admin/data");
     return { ok: true, message: "Fasilitas umum berhasil ditambahkan.", data };
   } catch (err) {
     return {
@@ -276,6 +284,8 @@ export async function updateFasumAction(input: {
 
     revalidatePath("/");
     revalidatePath("/admin");
+    revalidatePath("/admin/peta");
+    revalidatePath("/admin/data");
     return { ok: true, message: "Fasilitas umum berhasil diperbarui.", data };
   } catch (err) {
     return {
@@ -300,6 +310,8 @@ export async function deleteFasumAction(id: number): Promise<ActionResult> {
 
     revalidatePath("/");
     revalidatePath("/admin");
+    revalidatePath("/admin/peta");
+    revalidatePath("/admin/data");
     return { ok: true, message: "Fasilitas umum berhasil dihapus." };
   } catch (err) {
     return {
@@ -357,6 +369,8 @@ export async function updateLapisanAction(
 
     revalidatePath("/");
     revalidatePath("/admin");
+    revalidatePath("/admin/peta");
+    revalidatePath("/admin/data");
     return {
       ok: true,
       message: `Lapisan ${kode} berhasil diperbarui (${geojson.features.length} fitur).`,

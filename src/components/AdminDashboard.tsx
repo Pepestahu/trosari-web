@@ -27,6 +27,7 @@ import {
   updateLapisanAction,
   updateRumahAction,
 } from "@/app/admin/actions";
+import HelpButton from "@/components/HelpButton";
 import type { AdminBasemapMode, PickMode } from "@/components/map/AdminMap";
 import {
   type Fasum,
@@ -514,6 +515,32 @@ export default function AdminDashboard({
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
+          <HelpButton
+            compact
+            title="Panduan Editor Peta Admin"
+            items={[
+              {
+                label: "Tambah Rumah / Fasum",
+                desc: "Klik tombol Tambah Rumah (atau Tambah Fasum), klik titik lokasi baru di peta, lalu isi form dan Simpan.",
+              },
+              {
+                label: "Ubah & Geser Titik",
+                desc: "Klik Ubah pada data rumah/fasum, lalu geser pin merah langsung di peta untuk memindahkan koordinat, kemudian klik Simpan.",
+              },
+              {
+                label: "Legenda Nomor → Pemilik",
+                desc: "Klik nomor atau nama di panel legenda (kanan di desktop, bawah di HP) untuk langsung zoom ke rumah tersebut.",
+              },
+              {
+                label: "Tab Edit Jalan",
+                desc: "Menyembunyikan batas RT dan pin rumah agar Anda fokus merapikan garis jalan (geser titik, tambah garis, atau hapus segmen).",
+              },
+              {
+                label: "Tab Edit Batas",
+                desc: "Mode Bersinggungan menggeser titik perbatasan antar-RT secara bersamaan; mode Individual hanya mengedit 1 RT pilihan Anda.",
+              },
+            ]}
+          />
           <Link
             href="/admin"
             className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"

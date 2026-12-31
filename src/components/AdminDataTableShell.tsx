@@ -14,6 +14,7 @@ import {
   X,
 } from "lucide-react";
 import { deleteRumahAction, updateRumahAction } from "@/app/admin/actions";
+import HelpButton from "@/components/HelpButton";
 import { type RumahAdmin, RT_BG_CLASSES, formatNoRumah } from "@/types/peta";
 
 interface AdminDataTableShellProps {
@@ -208,6 +209,28 @@ export default function AdminDataTableShell({
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
+          <HelpButton
+            compact
+            title="Panduan Data Penomoran Rumah"
+            items={[
+              {
+                label: "Cari, Filter & Urutkan",
+                desc: "Gunakan kotak pencarian untuk nomor/nama, filter RT 001–004, dan klik judul kolom untuk mengurutkan.",
+              },
+              {
+                label: "Ubah & Hapus",
+                desc: "Klik Ubah untuk mengedit nomor, nama pemilik, atau RT. Klik Peta untuk melihat atau menggeser titiknya di editor peta.",
+              },
+              {
+                label: "Ekspor CSV & GeoJSON",
+                desc: "Unduh seluruh data rumah terbaru sebagai cadangan (CSV bisa dibuka di Excel, GeoJSON bisa dibuka di QGIS).",
+              },
+              {
+                label: "Tambah Rumah (di Peta)",
+                desc: "Mengarahkan ke /admin/peta dalam mode Tambah Rumah agar Anda langsung memilih titik lokasinya di peta.",
+              },
+            ]}
+          />
           <button
             type="button"
             onClick={handleExportCsv}

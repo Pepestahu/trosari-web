@@ -1,5 +1,6 @@
 import Link from "next/link";
 import {
+  BookOpen,
   FileSpreadsheet,
   Hash,
   LogOut,
@@ -7,6 +8,7 @@ import {
   MapPin,
   Printer,
 } from "lucide-react";
+import HelpButton from "@/components/HelpButton";
 import { signOutAction } from "@/app/admin/actions";
 import { getAdminContext } from "@/lib/adminAuth";
 import { RT_BG_CLASSES } from "@/types/peta";
@@ -92,6 +94,14 @@ export default async function AdminHomePage() {
       accent: "bg-emerald-700 text-white",
       border: "hover:border-emerald-400",
     },
+    {
+      href: "/admin/panduan",
+      title: "Tutorial Penggunaan Website",
+      desc: "Pelajari alur lengkap mengelola titik rumah, merapikan jalan/batas RT, ekspor cadangan data, hingga mencetak PDF.",
+      icon: BookOpen,
+      accent: "bg-indigo-600 text-white",
+      border: "hover:border-indigo-400",
+    },
   ];
 
   return (
@@ -110,6 +120,32 @@ export default async function AdminHomePage() {
         </div>
 
         <div className="flex items-center gap-2">
+          <HelpButton
+            compact
+            title="Panduan Dashboard Admin"
+            items={[
+              {
+                label: "Edit & Ubah Peta Trosari 1",
+                desc: "Membuka editor peta untuk menambah/menggeser/menghapus titik rumah & fasum, serta merapikan garis jalan dan batas RT.",
+              },
+              {
+                label: "Cek Data Penomoran Rumah",
+                desc: "Menampilkan tabel lengkap rumah untuk pencarian, edit data, ekspor cadangan CSV/GeoJSON, dan tombol tambah rumah via peta.",
+              },
+              {
+                label: "Cetak Peta / Banner PDF",
+                desc: "Menghasilkan file PDF poster peta lengkap dengan daftar pemilik rumah dan legenda.",
+              },
+              {
+                label: "Cetak Plat Penomoran Rumah",
+                desc: "Menghasilkan file PDF plat nomor rumah 20×9 cm (rasio terkunci) yang disusun otomatis ke kertas A3+/A3/A4/Custom.",
+              },
+              {
+                label: "Tutorial Penggunaan Website",
+                desc: "Halaman panduan langkah demi langkah untuk seluruh fitur admin.",
+              },
+            ]}
+          />
           <Link
             href="/"
             className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"

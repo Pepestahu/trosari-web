@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ChevronLeft, ChevronRight, Download, Layers, MapPin, Search, SlidersHorizontal, X } from "lucide-react";
 import { jsPDF } from "jspdf";
+import HelpButton from "@/components/HelpButton";
 import { drawPlatToCanvas, gambarPlat, loadPlatAssets } from "@/lib/platRenderer";
 import type { BasemapMode, LayerVisibility } from "@/components/map/PublicMap";
 import {
@@ -203,6 +204,32 @@ export default function PublicMapShell({
         </div>
 
         <div className="flex items-center gap-2 shrink-0">
+          <HelpButton
+            compact
+            title="Panduan Peta Publik Trosari 1"
+            items={[
+              {
+                label: "Cari Nomor atau Nama",
+                desc: "Ketik nomor rumah (misal 012) atau nama pemilik, lalu klik hasilnya untuk langsung zoom ke lokasi rumah.",
+              },
+              {
+                label: "Filter per RT",
+                desc: "Memilih RT 001–004 otomatis memfokuskan zoom ke wilayah RT tersebut dan meredupkan warna RT lainnya.",
+              },
+              {
+                label: "Fasilitas Umum & Tombol Geser",
+                desc: "Pilih jenis fasum untuk langsung zoom ke titiknya, lalu gunakan tombol Sebelumnya / Berikutnya untuk bergeser antar titik (misal Bak Umum 1–6).",
+              },
+              {
+                label: "Preview & Unduh Plakat A4 (20×9 cm)",
+                desc: "Klik titik rumah mana saja untuk melihat identitas pemilik, preview plakat, dan tombol Unduh Plakat PDF ukuran A4 (skala tetap 20×9 cm).",
+              },
+              {
+                label: "Satelit / Peta OSM & Sensitivitas Zoom",
+                desc: "Gunakan tombol Satelit | Peta OSM di pojok kanan atas peta, serta atur Sensitivitas Zoom & Gaya Penanda di panel kontrol.",
+              },
+            ]}
+          />
           <button
             type="button"
             onClick={() => setPanelOpen((v) => !v)}

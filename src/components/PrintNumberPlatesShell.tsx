@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ArrowLeft, Download, Lock, Printer } from "lucide-react";
 import { jsPDF } from "jspdf";
+import HelpButton from "@/components/HelpButton";
 import {
   drawPlatToCanvas,
   gambarPlat,
@@ -294,6 +295,28 @@ export default function PrintNumberPlatesShell({
           </div>
 
           <div className="flex items-center gap-2">
+            <HelpButton
+              compact
+              title="Panduan Cetak Plat Nomor Rumah"
+              items={[
+                {
+                  label: "Ukuran Plat (Aspek Rasio 20:9 Terkunci)",
+                  desc: "Standar plat adalah 20 × 9 cm. Jika Lebar diubah (misal 10 cm), Tinggi otomatis menyesuaikan (4.5 cm) agar desain tidak gepeng.",
+                },
+                {
+                  label: "Ukuran Kertas & Tata Letak",
+                  desc: "Pilih A3+ (47×31 cm, 6 plat/halaman), A3, A4, atau Custom. Jumlah kolom dan baris per halaman dihitung otomatis.",
+                },
+                {
+                  label: "Sumber Data (Database / Tempel Teks)",
+                  desc: "Ambil langsung dari Database (bisa filter RT atau nomor tertentu) atau tempel baris teks (nomor, nama, RT, RW) dari Excel/Sheets.",
+                },
+                {
+                  label: "Unduh PDF",
+                  desc: "Menghasilkan file PDF multi-halaman beresolusi 300 dpi yang siap dibawa ke percetakan.",
+                },
+              ]}
+            />
             <button
               type="button"
               onClick={handleDownloadPdf}

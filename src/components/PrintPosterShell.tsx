@@ -6,6 +6,7 @@ import { useMemo, useRef, useState } from "react";
 import { ArrowLeft, Download, Printer } from "lucide-react";
 import { domToPng } from "modern-screenshot";
 import { jsPDF } from "jspdf";
+import HelpButton from "@/components/HelpButton";
 import {
   type Fasum,
   type GeoJSONData,
@@ -155,6 +156,24 @@ export default function PrintPosterShell({
           </Link>
 
           <div className="flex flex-wrap items-center gap-2">
+            <HelpButton
+              compact
+              title="Panduan Cetak Peta PDF"
+              items={[
+                {
+                  label: "Satelit / Peta OSM & Sensitivitas Zoom",
+                  desc: "Atur tampilan peta dasar serta kehalusan zoom sebelum mengatur bingkai peta yang ingin dicetak.",
+                },
+                {
+                  label: "Gaya Nomor & Anti Tumpang Tindih",
+                  desc: "Pilih Ikon + Nomor dengan Anti Tumpang Tindih aktif agar angka nomor rumah otomatis bergeser rapi tanpa saling menimpa.",
+                },
+                {
+                  label: "Ukuran Kertas & Unduh PDF",
+                  desc: "Pilih template (A3, A4, A2, F4) atau Custom (mm), lalu klik Unduh PDF untuk langsung mengunduh poster.",
+                },
+              ]}
+            />
             <div className="inline-flex rounded-lg border border-slate-300 p-0.5 bg-slate-50">
               <button
                 type="button"

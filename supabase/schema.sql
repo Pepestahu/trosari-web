@@ -54,9 +54,9 @@ create policy lapisan_baca on public.lapisan for select to anon, authenticated u
 create policy lapisan_admin on public.lapisan for all to authenticated
   using (public.is_admin()) with check (public.is_admin());
 
--- View publik (nomor, nama, rt, koordinat). Sengaja tidak memakai security_invoker.
+-- View publik (nomor, rt, koordinat, nama). Sengaja tidak memakai security_invoker.
 create or replace view public.rumah_publik as
-  select id, no_rumah, nama, rt, lat, lng from public.rumah;
+  select id, no_rumah, rt, lat, lng, nama from public.rumah;
 
 revoke all on public.admin_users, public.rumah, public.fasum,
   public.lapisan, public.rumah_publik from anon, authenticated;

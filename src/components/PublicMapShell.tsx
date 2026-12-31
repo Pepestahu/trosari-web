@@ -2,8 +2,9 @@
 
 import dynamic from "next/dynamic";
 import Link from "next/link";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { ChevronLeft, ChevronRight, Layers, MapPin, Search, SlidersHorizontal, X } from "lucide-react";
+import { drawPlatToCanvas, loadPlatAssets } from "@/lib/platRenderer";
 import type { BasemapMode, LayerVisibility } from "@/components/map/PublicMap";
 import {
   type Fasum,
@@ -42,6 +43,38 @@ export default function PublicMapShell({
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedRumahId, setSelectedRumahId] = useState<number | null>(null);
   const [selectedFasumId, setSelectedFasumId] = useState<number | null>(null);
+  const [platBg, setPlatBg] = useState<HTMLImageElement | null>(null);
+  const platCanvasRef = useRef<HTMLCanvasElement | null>(null);
+
+  const selectedRumah = useMemo(
+    () => rumahList.find((r) => r.id === selectedRumahId) ?? null,
+    [rumahList, selectedRumahId]
+  );
+
+  useEffect(() => {
+    if (!selectedRumah || platBg) return;
+    let cancelled = false;
+    loadPlatAssets()
+      .then((bg) => {
+        if (!cancelled) setPlatBg(bg);
+      })
+      .catch(() => {
+        // Abaikan jika gagal memuat aset plakat
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [selectedRumah, platBg]);
+
+  useEffect(() => {
+    if (!selectedRumah || !platBg || !platCanvasRef.current) return;
+    drawPlatToCanvas(platCanvasRef.current, platBg, [
+      String(selectedRumah.no_rumah),
+      selectedRumah.nama || `Rumah ${formatNoRumah(selectedRumah.no_rumah)}`,
+      String(selectedRumah.rt),
+      "003",
+    ]);
+  }, [selectedRumah, platBg]);
   const [basemap, setBasemap] = useState<BasemapMode>("satelit");
   const [zoomSensitivity, setZoomSensitivity] =
     useState<ZoomSensitivity>("sedang");
@@ -81,14 +114,18 @@ export default function PublicMapShell({
   }, [rumahList]);
 
   const searchResults = useMemo(() => {
-    const q = searchQuery.trim().replace(/^0+/, "");
-    if (!q) return [];
+    const raw = searchQuery.trim().toLowerCase();
+    const numQ = raw.replace(/^0+/, "");
+    if (!raw) return [];
     return rumahList
       .filter((r) => {
         const padded = formatNoRumah(r.no_rumah);
-        return padded.includes(searchQuery.trim()) || String(r.no_rumah).includes(q);
+        const matchNum =
+          padded.includes(raw) || (numQ.length > 0 && String(r.no_rumah).includes(numQ));
+        const matchName = r.nama ? r.nama.toLowerCase().includes(raw) : false;
+        return matchNum || matchName;
       })
-      .slice(0, 6);
+      .slice(0, 8);
   }, [rumahList, searchQuery]);
 
   function handleSearchSubmit(e: React.FormEvent) {
@@ -155,17 +192,16 @@ export default function PublicMapShell({
               htmlFor="cari-rumah"
               className="text-xs font-semibold uppercase tracking-wider text-slate-500 block"
             >
-              Cari Nomor Rumah
+              Cari Nomor atau Nama
             </label>
             <form onSubmit={handleSearchSubmit} className="relative">
               <Search className="h-4 w-4 text-slate-400 absolute left-3 top-2.5" />
               <input
                 id="cari-rumah"
                 type="text"
-                inputMode="numeric"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Contoh: 012 atau 45"
+                placeholder="Contoh: 012 atau Tukiran"
                 className="w-full rounded-lg border border-slate-300 pl-9 pr-3 py-2 text-sm focus:border-blue-500 focus:outline-none"
               />
             </form>
@@ -173,7 +209,7 @@ export default function PublicMapShell({
               <div className="rounded-lg border border-slate-200 divide-y divide-slate-100 bg-slate-50">
                 {searchResults.length === 0 ? (
                   <p className="px-3 py-2 text-xs text-slate-500">
-                    Nomor rumah tidak ditemukan.
+                    Rumah tidak ditemukan.
                   </p>
                 ) : (
                   searchResults.map((r) => (
@@ -185,12 +221,13 @@ export default function PublicMapShell({
                         setSelectedRumahId(r.id);
                         setPanelOpen(false);
                       }}
-                      className="w-full px-3 py-2 text-left text-xs hover:bg-blue-50 flex items-center justify-between"
+                      className="w-full px-3 py-2 text-left text-xs hover:bg-blue-50 flex items-center justify-between gap-2"
                     >
-                      <span className="font-semibold text-slate-800">
-                        Rumah No. {formatNoRumah(r.no_rumah)}
+                      <span className="font-semibold text-slate-800 truncate">
+                        No. {formatNoRumah(r.no_rumah)}
+                        {r.nama ? ` — ${r.nama}` : ""}
                       </span>
-                      <span className="text-slate-500">RT 00{r.rt}</span>
+                      <span className="text-slate-500 shrink-0">RT 00{r.rt}</span>
                     </button>
                   ))
                 )}
@@ -532,6 +569,43 @@ export default function PublicMapShell({
               setSelectedFasumId(f.id);
             }}
           />
+
+          {/* Kartu Identitas & Preview Plakat Penomoran Rumah */}
+          {selectedRumah ? (
+            <div className="absolute bottom-3 left-3 right-3 sm:left-auto sm:right-3 sm:w-88 z-1000 rounded-xl bg-white/95 backdrop-blur border border-slate-300 shadow-lg p-3 space-y-2">
+              <div className="flex items-start justify-between gap-2">
+                <div className="min-w-0">
+                  <p className="text-xs font-bold text-slate-900">
+                    Rumah No. {formatNoRumah(selectedRumah.no_rumah)} &middot; RT 00
+                    {selectedRumah.rt}
+                  </p>
+                  <p className="text-sm font-semibold text-emerald-800 truncate">
+                    {selectedRumah.nama || "Nama belum tersedia"}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setSelectedRumahId(null)}
+                  className="rounded p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-700"
+                  aria-label="Tutup preview plakat"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
+              <div className="rounded-lg overflow-hidden border border-slate-200 bg-slate-100">
+                {platBg ? (
+                  <canvas
+                    ref={platCanvasRef}
+                    className="w-full h-auto block"
+                  />
+                ) : (
+                  <div className="py-6 text-center text-xs text-slate-500">
+                    Memuat preview plakat...
+                  </div>
+                )}
+              </div>
+            </div>
+          ) : null}
         </main>
       </div>
     </div>

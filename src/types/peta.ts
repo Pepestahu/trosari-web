@@ -3,6 +3,7 @@ export type LapisanKode = "batas_rt" | "batas_luar" | "jalan";
 export interface RumahPublik {
   id: number;
   no_rumah: number;
+  nama?: string;
   rt: number;
   lat: number;
   lng: number;

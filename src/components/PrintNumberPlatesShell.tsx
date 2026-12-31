@@ -4,6 +4,11 @@ import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ArrowLeft, Download, Lock, Printer } from "lucide-react";
 import { jsPDF } from "jspdf";
+import {
+  drawPlatToCanvas,
+  gambarPlat,
+  loadPlatAssets,
+} from "@/lib/platRenderer";
 import type { RumahAdmin } from "@/types/peta";
 
 interface PrintNumberPlatesShellProps {
@@ -22,71 +27,7 @@ const SHEET_PRESETS: Record<
   A4: { label: "A4 Portrait (21 × 29.7 cm)", widthCm: 21, heightCm: 29.7 },
 };
 
-// Konstanta persis dari generator_plat_rumah.html (20 x 9 cm @ 300 dpi)
-const W = 2362;
-const H = 1063;
-const K = W / 756;
 const ASPECT_RATIO = 20 / 9;
-
-// Posisi diukur dari SVG Canva (koordinat 756 x 340):
-// tengah x, garis dasar y, tinggi huruf, lebar contoh, lebar maksimum, font family
-const L: Record<
-  "nama" | "nomor" | "rt" | "rw",
-  [number, number, number, string, number, number, "Plat" | "Angka"]
-> = {
-  nama: [455.7, 71, 45, "TUKIRAN", 264.5, 490, "Plat"],
-  nomor: [311.4, 220.3, 92.5, "001", 201, 250, "Angka"],
-  rt: [605, 152.5, 43, "RT 001", 177.7, 260, "Plat"],
-  rw: [604, 221, 43, "RW  003", 212.3, 260, "Plat"],
-};
-
-function teks(
-  c: CanvasRenderingContext2D,
-  key: keyof typeof L,
-  t: string
-) {
-  const [x, y, h, contoh, lebar, maks, fam] = L[key];
-  const wt = fam === "Angka" ? "700 " : "";
-  c.font = `${wt}100px ${fam}`;
-  const size =
-    (100 * h) / c.measureText(fam === "Angka" ? "0" : "H").actualBoundingBoxAscent;
-  c.font = `${wt}${size}px ${fam}`;
-  const sx = lebar / c.measureText(contoh).width;
-  const w = c.measureText(t).width * sx;
-  const fit = Math.min(1, maks / w);
-
-  c.save();
-  c.translate(x, y);
-  c.scale(sx * fit, fit);
-  c.textAlign = "center";
-  c.lineJoin = "round";
-  c.strokeStyle = "#d4af37";
-  c.lineWidth = 3.6;
-  c.strokeText(t, 0, 0);
-  c.fillStyle = "#fffefb";
-  c.fillText(t, 0, 0);
-  c.restore();
-}
-
-function gambarPlat(
-  bg: HTMLImageElement,
-  row: [string, string, string, string]
-): HTMLCanvasElement {
-  const [no, nama, rt, rw] = row;
-  const cv = document.createElement("canvas");
-  cv.width = W;
-  cv.height = H;
-  const c = cv.getContext("2d");
-  if (!c) return cv;
-  c.scale(K, H / 340);
-  c.drawImage(bg, 0, 0, 756, 340);
-  const p = (v: string) => v.padStart(3, "0");
-  teks(c, "nama", nama.toUpperCase());
-  teks(c, "nomor", p(no));
-  teks(c, "rt", `RT ${p(rt)}`);
-  teks(c, "rw", `RW  ${p(rw)}`);
-  return cv;
-}
 
 function PlateCanvasPreview({
   bg,
@@ -106,21 +47,7 @@ function PlateCanvasPreview({
 
   useEffect(() => {
     if (!assetsReady || !bg || !canvasRef.current) return;
-    const cv = canvasRef.current;
-    cv.width = W;
-    cv.height = H;
-    const c = cv.getContext("2d");
-    if (!c) return;
-    c.clearRect(0, 0, W, H);
-    c.save();
-    c.scale(K, H / 340);
-    c.drawImage(bg, 0, 0, 756, 340);
-    const p = (v: string) => v.padStart(3, "0");
-    teks(c, "nama", nama.toUpperCase());
-    teks(c, "nomor", p(no));
-    teks(c, "rt", `RT ${p(rt)}`);
-    teks(c, "rw", `RW  ${p(rw)}`);
-    c.restore();
+    drawPlatToCanvas(canvasRef.current, bg, [no, nama, rt, rw]);
   }, [assetsReady, bg, no, nama, rt, rw]);
 
   return (
@@ -167,23 +94,8 @@ export default function PrintNumberPlatesShell({
     let cancelled = false;
     async function loadAssets() {
       try {
-        const bg = new Image();
-        bg.src = "/template_plat.svg";
-
-        const fontPlat = new FontFace("Plat", "url(/fonts/plat.woff2)");
-        const fontAngka = new FontFace("Angka", "url(/fonts/angka.woff2)", {
-          weight: "700",
-        });
-
-        const [, loadedPlat, loadedAngka] = await Promise.all([
-          bg.decode(),
-          fontPlat.load(),
-          fontAngka.load(),
-        ]);
-
+        const bg = await loadPlatAssets();
         if (cancelled) return;
-        document.fonts.add(loadedPlat);
-        document.fonts.add(loadedAngka);
         setBgImage(bg);
       } catch (err) {
         if (!cancelled) {

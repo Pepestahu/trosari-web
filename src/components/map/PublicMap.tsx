@@ -385,6 +385,9 @@ export default function PublicMap({
                 <p className="font-bold text-slate-900">
                   Rumah No. {formatNoRumah(r.no_rumah)}
                 </p>
+                {r.nama ? (
+                  <p className="font-medium text-slate-800">{r.nama}</p>
+                ) : null}
                 <p className="text-slate-600">RT 00{r.rt}</p>
               </div>
             </Popup>
